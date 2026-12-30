@@ -8,6 +8,8 @@ import { LiveData, useLiveData, useService, useServiceOptional } from '@toeveryt
 import { combineLatest, map } from 'rxjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { hasTerminals, openTerminals } from './terminals';
+
 export const HomeLink = () => {
   const docs = useService(DocsService), { workbench } = useService(WorkbenchService);
   const home = useLiveData(useMemo(() => LiveData.from(combineLatest([docs.allDocTitle$(), docs.allNonTrashDocIds$()]).pipe(map(([titles, live]) => titles.find(d => d.title === 'Home' && live.includes(d.id))?.id)), undefined), [docs]));
@@ -25,14 +27,10 @@ export const HomeLink = () => {
   return home ? <MenuLinkItem icon={<HomeIcon />} active={path === `/${home}`} to={`/${home}`}>Home</MenuLinkItem> : null;
 };
 
-/**
- * Opens the terminals of this computer (devview). In the Mac app it is a window. In a browser it is a page of the local service,
- * and the link is only in a browser that the service has paired: apps/web/src/index.tsx keeps the mark.
- */
+/** Opens the terminals of the Mac of this person: a window in the Mac app, a view over the board in a browser. Only for an account that has one. */
 export const DevLink = () => {
   const ui = useServiceOptional(DesktopApiService)?.handler.ui as { hasDevView?: () => Promise<boolean>; openDevView?: () => Promise<void> } | undefined;
-  const [here, setHere] = useState(() => BUILD_CONFIG.isWeb && localStorage.getItem('brotion-dev') === '1');
-  useEffect(() => { ui?.hasDevView?.().then(setHere, () => {}); }, [ui]);
-  const open = () => { if (ui) void ui.openDevView?.(); else window.open('http://brotion.localhost:8791/', 'brotion-dev'); };
-  return here ? <MenuItem icon={<CodeBlockIcon />} onClick={open}>Developer view</MenuItem> : null;
+  const [here, setHere] = useState(false);
+  useEffect(() => { (ui ? ui.hasDevView?.() : BUILD_CONFIG.isWeb ? hasTerminals() : undefined)?.then(setHere, () => {}); }, [ui]);
+  return here ? <MenuItem icon={<CodeBlockIcon />} onClick={() => (ui ? void ui.openDevView?.() : openTerminals())}>Developer view</MenuItem> : null;
 };

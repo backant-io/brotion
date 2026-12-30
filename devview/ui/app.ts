@@ -13,6 +13,7 @@ type Bridge = {
   list(): Promise<Term[]>; layout(): Promise<{ boards: Board[]; active: number } | null>; keep(layout: { boards: Board[]; active: number }): Promise<void>;
   open(id: string): Promise<void>; close(id: string): Promise<void>; screen(id: string): Promise<string>; write(id: string, data: string): Promise<void>;
   fit(id: string, columns: number, rows: number): Promise<void>; release(id: string): Promise<void>; create(folder: string, claude: boolean, name: string): Promise<string>;
+  devices?(): Promise<{ id: string; name: string; since: string; last: string; here: boolean }[]>; forget?(id: string): Promise<void>; at?(id: string): void;
   on(what: 'list' | 'gone' | 'size' | 'data' | 'closed', run: (...a: any[]) => void): void;
 };
 const rex = (window as unknown as { rex: Bridge }).rex;
@@ -22,13 +23,14 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 const WORDS: Record<Term['state'], string> = { asks: 'Waits for you', works: 'Works', done: 'Finished', quiet: 'Quiet', shell: 'Shell' };
 const ORDER = Object.keys(WORDS) as Term['state'][];
-const ROW = 36, COLUMNS = 24;
+const ROW = 36, COLUMNS = 24, SIZE = matchMedia('(max-width: 700px)').matches ? 12 : 13;
 const THEME = {
   background: '#19191b', foreground: '#ebe8e0', cursor: '#ebe8e0', cursorAccent: '#19191b', selectionBackground: '#ffffff33',
   black: '#2c2c30', red: '#ec7a63', green: '#9cc98e', yellow: '#d9c36a', blue: '#8ea8da', magenta: '#de9aae', cyan: '#7dbfb2', white: '#d8d4c9',
   brightBlack: '#8b877e', brightRed: '#ff9a80', brightGreen: '#bfe0b4', brightYellow: '#ead88f', brightBlue: '#b4c6ea', brightMagenta: '#efbccb', brightCyan: '#a9dbd1', brightWhite: '#fbfaf7',
 };
 
+const phone = matchMedia('(max-width: 700px)');
 let terms = new Map<string, Term>(), boards: Board[] = [], active = 0, loading = false;
 const shown = new Map<string, Window_>();
 const grid = GridStack.init({ column: COLUMNS, cellHeight: ROW, margin: 5, float: true, animate: false, handle: '.head', resizable: { handles: 'e,se,s,sw,w' } }, $('grid'));
@@ -42,7 +44,7 @@ class Window_ {
   readonly box = el('div', 'tile');
   private readonly head = el('div', 'head');
   private readonly body = el('div', 'body');
-  private readonly term = new Terminal({ theme: THEME, fontFamily: "'SF Mono', Menlo, 'Symbols Nerd Font Mono', monospace", fontSize: 13, lineHeight: 1.18, scrollback: 20000, allowProposedApi: true, macOptionIsMeta: false, minimumContrastRatio: 1 });
+  private readonly term = new Terminal({ theme: THEME, fontFamily: "'SF Mono', Menlo, 'Symbols Nerd Font Mono', monospace", fontSize: SIZE, lineHeight: 1.18, scrollback: 20000, allowProposedApi: true, macOptionIsMeta: false, minimumContrastRatio: 1 });
   private readonly fitter = new FitAddon();
   private live = false; private mine = false; private kitty = 0; private wait: Uint8Array[] = [];
   private quiet?: ReturnType<typeof setTimeout>; private pull?: ReturnType<typeof setTimeout>; private again = false;
@@ -105,7 +107,7 @@ class Window_ {
   async take() {
     this.mine = true; this.live = false;
     this.box.classList.remove('away');
-    this.term.options.fontSize = 13;
+    this.term.options.fontSize = SIZE;
     const { cols, rows } = this.measure();
     this.term.resize(cols, rows);
     try {
@@ -157,6 +159,16 @@ class Window_ {
     this.term.options.fontSize = Math.max(3, Math.min(13, Math.floor(Math.min(w / this.term.cols / 0.605, h / this.term.rows / 1.42) * 4) / 4));
   }
 
+  /** Text from the message field. A program that knows pasted text gets it in one piece, so a new line does not send it. */
+  type(text: string) {
+    const paste = this.term.modes.bracketedPasteMode;
+    rex.write(this.id, paste ? `\x1b[200~${text}\x1b[201~` : text).then(() => sleep(60)).then(() => rex.write(this.id, '\r')).catch(console.error);
+  }
+  press(key: string) {
+    const arrow = this.term.modes.applicationCursorKeysMode ? '\x1bO' : '\x1b[', keys: Record<string, string> = { esc: '\x1b', tab: '\t', mode: '\x1b[Z', up: arrow + 'A', down: arrow + 'B', stop: '\x03', enter: '\r' };
+    if (keys[key]) rex.write(this.id, keys[key]).catch(console.error);
+  }
+
   focus() { this.box.closest('.grid-stack-item')?.scrollIntoView({ block: 'nearest' }); this.term.focus(); }
   full() { const on = this.box.classList.toggle('full'); document.body.classList.toggle('one', on); this.term.focus(); }
   stop() {
@@ -166,6 +178,36 @@ class Window_ {
     rex.close(this.id).then(() => rex.release(this.id), () => {});
     this.term.dispose();
   }
+}
+
+/* On a phone: the list, and one terminal at a time. The boards of the computer stay as they are. */
+let single: Window_ | undefined;
+function enter(id: string) {
+  leave();
+  single = new Window_(id);
+  shown.set(id, single);
+  $('screen').append(single.box);
+  document.body.classList.add('inside');
+  rex.at?.(id);
+  head();
+  single.start().catch(console.error);
+}
+function leave() {
+  if (!single) return;
+  single.stop();
+  shown.delete(single.id);
+  single.box.remove();
+  single = undefined;
+  document.body.classList.remove('inside');
+  rex.at?.('');
+  drawList();
+}
+function head() {
+  const t = single && terms.get(single.id);
+  if (!t) return;
+  $('phone').dataset.state = t.state;
+  $('name').textContent = nameOf(t);
+  $('state').textContent = [t.note && t.state === 'asks' ? t.note : WORDS[t.state], short(t.folder)].filter(Boolean).join(', ');
 }
 
 const board = () => boards[active];
@@ -182,6 +224,7 @@ function place(t: Tile) {
   return w;
 }
 function remove(id: string) {
+  if (single?.id === id) return leave();
   shown.get(id)?.stop();
   shown.delete(id);
   const item = grid.getGridItems().find(i => i.gridstackNode?.id === id);
@@ -190,7 +233,7 @@ function remove(id: string) {
 }
 /** Copy the places from the grid into the board. */
 function read() {
-  if (loading) return;
+  if (loading || phone.matches) return;
   board().tiles = grid.engine.nodes.map(n => ({ id: String(n.id), x: n.x, y: n.y, w: n.w ?? 12, h: n.h ?? 14 })).filter(t => shown.has(t.id));
   document.body.classList.toggle('none', board().tiles.length === 0);
   keep();
@@ -202,13 +245,15 @@ function go(n: number) {
   shown.clear();
   grid.removeAll();
   active = Math.max(0, Math.min(n, boards.length - 1));
-  board().tiles = board().tiles.filter(t => terms.has(t.id));
-  board().tiles.forEach(place);
+  if (!phone.matches) board().tiles = board().tiles.filter(t => terms.has(t.id));
+  if (!phone.matches) board().tiles.forEach(place);
   loading = false;
   document.body.classList.toggle('none', board().tiles.length === 0);
-  drawBoards(); drawList(); keep();
+  drawBoards(); drawList();
+  if (!phone.matches) keep();
 }
 function show(id: string) {
+  if (phone.matches) return enter(id);
   const w = shown.get(id) ?? place({ id, w: 12, h: 14 });
   read();
   requestAnimationFrame(() => w.focus());
@@ -276,6 +321,27 @@ function ask() {
   d.showModal();
 }
 
+$('leave').onclick = leave;
+document.querySelectorAll<HTMLElement>('.keys button').forEach(b => { b.onpointerdown = e => { e.preventDefault(); single?.press(b.dataset.key!); }; });
+{
+  const f = $<HTMLFormElement>('message'), t = f.querySelector('textarea')!;
+  const grow = () => { t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight + 2, 140)}px`; };
+  t.oninput = grow;
+  t.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); f.requestSubmit(); } };
+  f.onsubmit = e => { e.preventDefault(); if (t.value.trim()) single?.type(t.value); else single?.press('enter'); t.value = ''; grow(); };
+}
+$('seen').onclick = async () => {
+  const d = $<HTMLDialogElement>('devices'), draw = async () => d.querySelector('ul')!.replaceChildren(...(await rex.devices!()).map(x => {
+    const li = el('li'), off = el('button', '', 'Remove');
+    li.append(el('b', '', x.name), el('span', '', x.here ? 'This device' : `Last time ${new Date(x.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`));
+    off.onclick = async () => { await rex.forget!(x.id); draw().catch(() => {}); };
+    li.append(off);
+    return li;
+  }));
+  d.querySelector<HTMLElement>('footer button')!.onclick = () => d.close();
+  d.showModal();
+  await draw();
+};
 grid.on('change', read);
 $('tidy').onclick = tidy;
 $('new').onclick = ask;
@@ -289,14 +355,15 @@ addEventListener('keydown', e => {
 rex.on('data', (id: string, d: Uint8Array) => shown.get(id)?.data(d));
 rex.on('size', (id: string, c: number, r: number, mine: boolean) => shown.get(id)?.sized(c, r, mine));
 rex.on('closed', (id: string) => { if (terms.has(id)) return; remove(id); });
-rex.on('gone', () => { document.body.classList.add('gone'); });
+rex.on('gone', (why: string) => { document.body.classList.add('gone'); $('lost').textContent = why || 'Rex does not answer'; });
 rex.on('list', (l: Term[]) => {
   const back = document.body.classList.contains('gone');
   document.body.classList.remove('gone');
   terms = new Map(l.map(t => [t.id, t]));
-  if (back) return go(active);
+  if (back) { const again = single?.id; leave(); go(active); if (again && terms.has(again)) enter(again); return; }
   [...shown.keys()].filter(id => !terms.has(id)).forEach(remove);
   shown.forEach(w => w.name());
+  head();
   drawList();
 });
 
@@ -305,5 +372,8 @@ rex.on('list', (l: Term[]) => {
   terms = new Map(first.map(t => [t.id, t]));
   boards = saved?.boards?.length ? saved.boards : [{ name: 'Now', tiles: first.filter(t => t.state === 'asks' || t.state === 'works').slice(0, 4).map(t => ({ id: t.id, w: 12, h: 14 })) }];
   go(saved?.active ?? 0);
-  if (!saved) requestAnimationFrame(tidy);
+  if (!saved && !phone.matches) requestAnimationFrame(tidy);
+  // The connection of a phone ends when it sleeps: then the same terminal opens again
+  const last = decodeURIComponent(location.hash.slice(1));
+  if (phone.matches && terms.has(last)) enter(last);
 })().catch(e => { $('empty').textContent = String(e.message ?? e); });

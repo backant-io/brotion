@@ -3,19 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, interactive-widget=resizes-content">
 <title>Developer view</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header>
+  <button type="button" id="back">Brotion</button>
   <nav id="boards" aria-label="Boards"></nav>
   <div class="do">
+    <button type="button" id="seen">Devices</button>
     <button type="button" id="tidy">Tidy up</button>
     <button type="button" id="new" class="go">New terminal</button>
   </div>
 </header>
 <aside><div id="list" role="list" aria-label="All terminals"></div></aside>
 <main><div class="grid-stack" id="grid"></div><p id="empty">Click a terminal at the left. It gets its own window here.</p></main>
+<section id="phone" aria-label="Terminal">
+  <div class="top"><button type="button" id="leave" aria-label="Back to the list">‹</button><i class="dot"></i><div><b id="name"></b><span id="state"></span></div></div>
+  <div id="screen"></div>
+  <div class="keys">
+    <button type="button" data-key="esc">esc</button><button type="button" data-key="tab">tab</button><button type="button" data-key="mode">⇧tab</button><button type="button" data-key="up">↑</button><button type="button" data-key="down">↓</button><button type="button" data-key="stop">ctrl c</button><button type="button" data-key="enter">⏎</button>
+  </div>
+  <form id="message"><textarea name="text" rows="1" placeholder="Message" enterkeyhint="send" autocapitalize="sentences" aria-label="Message"></textarea><button class="go">Send</button></form>
+</section>
+<p id="lost" role="status"></p>
+<dialog id="devices"><h2>Devices</h2><p>These devices can open your terminals.</p><ul></ul><footer><button type="button" class="go">Close</button></footer></dialog>
 <dialog id="ask">
   <form method="dialog">
     <h2>New terminal</h2>

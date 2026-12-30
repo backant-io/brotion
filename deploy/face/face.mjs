@@ -2,6 +2,7 @@
 //   mail (port 2525): the server gives its messages to this program, it gives them our design and sends them on.
 //                     It keeps no login: the server signs in here, and the same login goes to the real mail server.
 //   web  (port 3011): the head of /workspace/ pages: name of the tab, preview in a chat.
+//                     /workspace/-dev/ goes to the developer view (deploy/line), when LINE names it.
 import fs from 'node:fs';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
@@ -65,9 +66,22 @@ async function main() {
 
   // A bad request must not stop the program: it also carries the mails
   process.on('uncaughtException', e => console.error('error', e.code ?? '', String(e.message).slice(0, 200)));
-  http.createServer((q, s) => {
+  const LINE = process.env.LINE, isLine = q => LINE && q.url.startsWith('/workspace/-dev/');
+  const toLine = (q, more) => {
+    const headers = { host: q.headers.host };
+    for (const k of ['cookie', 'user-agent', 'origin', 'sec-fetch-mode', 'sec-fetch-dest', 'sec-fetch-site', ...more]) if (q.headers[k]) headers[k] = q.headers[k];
+    const [host, port] = LINE.split(':');
+    return http.request({ host, port, path: q.url, method: 'GET', headers });
+  };
+  const web = http.createServer((q, s) => {
     const bad = code => { if (!s.headersSent) s.writeHead(code, { 'content-type': 'text/plain' }); s.end(code === 502 ? 'The board starts. Try again in a moment.' : ''); };
     if (q.method !== 'GET' && q.method !== 'HEAD') return bad(405);
+    if (isLine(q)) {
+      const up = toLine(q, []);
+      up.setTimeout(20_000, () => up.destroy(new Error('timeout')));
+      up.on('error', () => bad(502)).on('response', r => { s.writeHead(r.statusCode, r.headers); r.on('error', () => s.destroy()); r.pipe(s); });
+      return void up.end();
+    }
     const headers = {};
     for (const k of ['host', 'cookie', 'user-agent', 'accept', 'accept-language', 'x-forwarded-for', 'x-forwarded-proto', 'cf-connecting-ip', 'if-none-match']) if (q.headers[k]) headers[k] = q.headers[k];
     let up;
@@ -85,7 +99,24 @@ async function main() {
       });
     });
     up.end();
-  }).listen(3011);
+  });
+  web.on('upgrade', (q, s, first) => {
+    s.on('error', () => s.destroy());
+    if (!isLine(q)) return void s.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+    const up = toLine(q, ['connection', 'upgrade', 'sec-websocket-key', 'sec-websocket-version']);
+    up.setTimeout(20_000, () => up.destroy(new Error('timeout')));
+    up.on('error', () => s.destroy()).on('response', r => { r.resume(); s.end(`HTTP/1.1 ${r.statusCode} Refused\r\nConnection: close\r\n\r\n`); });
+    up.on('upgrade', (r, l, rest) => {
+      up.setTimeout(0); l.setTimeout(0); s.setNoDelay(true); l.setNoDelay(true);
+      l.on('error', () => s.destroy()).on('close', () => s.destroy()); s.on('close', () => l.destroy());
+      s.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${r.headers['sec-websocket-accept']}\r\n\r\n`);
+      if (rest.length) s.write(rest);
+      if (first.length) l.write(first);
+      l.pipe(s); s.pipe(l);
+    });
+    up.end();
+  });
+  web.listen(3011);
   console.log('ready');
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) await main();

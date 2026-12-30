@@ -50,7 +50,7 @@ const server = createServer((q, r) => {
       const token = randomBytes(32).toString('base64url');
       writeFileSync(KNOWN + '.new', JSON.stringify([...known().slice(-9), hash(token)]), { mode: 0o600 });
       renameSync(KNOWN + '.new', KNOWN);
-      send(200, 'text/plain', BOARD, { 'set-cookie': `brotion_dev=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000` });
+      send(200, 'text/plain', BOARD, { 'set-cookie': `brotion_dev=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000` });
     });
     return;
   }
