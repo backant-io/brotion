@@ -160,7 +160,9 @@ class Window_ {
   }
 
   /** Text from the message field. A program that knows pasted text gets it in one piece, so a new line does not send it. */
-  type(text: string) {
+  type(raw: string) {
+    // No control characters: they could end the pasted text and act as keys
+    const text = raw.replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
     const paste = this.term.modes.bracketedPasteMode;
     rex.write(this.id, paste ? `\x1b[200~${text}\x1b[201~` : text).then(() => sleep(60)).then(() => rex.write(this.id, '\r')).catch(console.error);
   }

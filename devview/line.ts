@@ -46,35 +46,52 @@ class Once<T> {
   give(v: T) { for (const [k, x] of this.all) if (x.until < Date.now()) this.all.delete(k); const k = secret(); this.all.set(k, { v, until: Date.now() + this.ms }); return k; }
   take(k: unknown) { const x = typeof k === 'string' ? this.all.get(k) : undefined; if (x) this.all.delete(k as string); return x && x.until > Date.now() ? x.v : undefined; }
 }
-type Ticket = { member: string; mail: string; device?: string; name: string };
+/** `board` is the sign-in to the board of the browser that opened the page. `asked` names this browser until it has a device key. */
+type Ticket = { member: string; mail: string; device?: string; name: string; board: string; asked: string };
 const tickets = new Once<Ticket>(60_000), grants = new Once<{ member: string; name: string }>(60_000);
-const codes = new Map<string, { hash: string; until: number; left: number; sent: number }>();
+const codes = new Map<string, { hash: string; until: number; left: number; sent: number }>(); // one for each browser that asks
+
+/** What an account did wrong in the last 24 hours. It is on the disk, so a restart does not give new tries. */
+const TRIES = join(STATE, 'tries.json'), MOST = { wrong: 10, sent: 12 };
+const count = (member: string, what: keyof typeof MOST, add = 0) => {
+  let all: Record<string, Record<string, number[]>> = {};
+  try { all = JSON.parse(readFileSync(TRIES, 'utf8')); } catch { /* the first time */ }
+  const l = (all[member]?.[what] ?? []).filter(t => Date.now() - t < 864e5);
+  if (add) { l.push(Date.now()); all[member] = { ...all[member], [what]: l }; writeFileSync(TRIES + '.new', JSON.stringify(all), { mode: 0o600 }); renameSync(TRIES + '.new', TRIES); }
+  return l.length;
+};
+const locked = (member: string) => count(member, 'wrong') >= MOST.wrong || count(member, 'sent') >= MOST.sent;
 
 /** The account of the board that this browser is signed in to. The server of the board decides. */
-async function memberOf(q: IncomingMessage) {
-  if (!q.headers.cookie) return undefined;
-  const r = await fetch(`${conf.app}/graphql`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: q.headers.cookie, 'user-agent': q.headers['user-agent'] ?? '' }, body: '{"query":"{currentUser{id email}}"}', signal: AbortSignal.timeout(8000) });
+async function memberOf(cookie = '', agent = '') {
+  if (!cookie) return undefined;
+  const r = await fetch(`${conf.app}/graphql`, { method: 'POST', headers: { 'content-type': 'application/json', cookie, 'user-agent': agent }, body: '{"query":"{currentUser{id email}}"}', signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`board ${r.status}`);
   const u = (await r.json())?.data?.currentUser;
   return typeof u?.id === 'string' && Object.hasOwn(conf.members, u.id) ? { id: u.id, mail: String(u.email) } : undefined;
 }
 
-async function sendCode({ member, mail, name }: Ticket) {
-  const old = codes.get(member);
+async function sendCode({ member, mail, name, asked }: Ticket) {
+  if (locked(member)) throw new Error('locked');
+  for (const [k, c] of codes) if (c.until < Date.now()) codes.delete(k);
+  const old = codes.get(asked);
   if (old && Date.now() - old.sent < 45_000) return; // the page was opened again: the first message is on its way
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-  codes.set(member, { hash: hash(member + code), until: Date.now() + 10 * 60_000, left: 5, sent: Date.now() });
+  count(member, 'sent', 1);
+  codes.set(asked, { hash: hash(asked + code), until: Date.now() + 10 * 60_000, left: 5, sent: Date.now() });
   const { createTransport } = await import('nodemailer');
   const { host, port, user, pass, from } = conf.smtp, style = "font:400 16px/24px Cabin,Helvetica,Arial,sans-serif;color:#19191B;margin:0 0 14px";
   await createTransport({ host, port, auth: { user, pass }, ignoreTLS: true }).sendMail({ from, to: mail, subject: `${code} is your code for the developer view`,
     html: `<p style="font:600 26px/31px 'EB Garamond',Georgia,serif;margin:0 0 14px">New device</p><p style="${style}"><b>${name}</b> wants to open the terminals of your Mac. Type this code there:</p><p style="font:600 34px/40px 'EB Garamond',Georgia,serif;letter-spacing:.12em;margin:0 0 14px">${code}</p><p style="${style}">It works for 10 minutes. Was this not you? Then do not give the code to anyone and change your password of the board.</p>` });
   log('code sent', name);
 }
-const checkCode = (member: string, given: unknown) => {
-  const c = codes.get(member);
+const checkCode = ({ member, asked }: Ticket, given: unknown) => {
+  if (locked(member)) return 'Too many wrong codes today. Try again tomorrow, or use a device that you already have.';
+  const c = codes.get(asked);
   if (!c || c.until < Date.now() || c.left < 1) return 'This code is not valid any more. Open the page again to get a new one.';
   c.left--;
-  if (typeof given !== 'string' || !same(hash(member + given.replace(/\D/g, '')), c.hash)) return c.left ? 'This code is not correct.' : 'Too many wrong codes. Open the page again in a minute.';
-  codes.delete(member);
+  if (typeof given !== 'string' || !same(hash(asked + given.replace(/\D/g, '')), c.hash)) { count(member, 'wrong', 1); return c.left ? 'This code is not correct.' : 'Too many wrong codes. Open the page again in a minute.'; }
+  codes.delete(asked);
   return undefined;
 };
 
@@ -89,7 +106,7 @@ const server = createServer((q, r) => {
   if (q.method !== 'GET' || !url.pathname.startsWith(BASE)) return send(404, 'text/plain');
   if (Object.hasOwn(FILES, name)) return send(200, FILES[name], readFileSync(join(HERE, name)), { 'access-control-allow-origin': '*', 'cache-control': 'no-cache' });
   (async () => {
-    const who = await memberOf(q), member = who?.id;
+    const who = await memberOf(q.headers.cookie, q.headers['user-agent']), member = who?.id;
     if (name === 'here') return send(member ? 204 : 404, 'text/plain');
     // The browser sets these two, a script cannot: so no script can load this page as text and read the ticket
     if (name !== '' || q.headers['sec-fetch-mode'] !== 'navigate' || q.headers['sec-fetch-dest'] !== 'iframe') return send(404, 'text/plain');
@@ -103,18 +120,25 @@ const server = createServer((q, r) => {
       cookie = { 'set-cookie': `__Secure-brotion-dev=${v}; Path=${BASE}; Max-Age=${DAYS * 86400}; HttpOnly; Secure; SameSite=Lax` };
       log('new device', device.name);
     } else if (device) keep(devices().map(d => (d.hash === device!.hash ? { ...d, last: new Date().toISOString() } : d)));
-    const ticket = tickets.give({ member, mail: who!.mail, device: device?.hash, name: label });
-    send(200, 'text/html; charset=utf-8', (device ? index : codePage).replace('<head>', `<head><meta name="ticket" content="${ticket}">`), { 'content-security-policy': POLICY, ...cookie });
+    // The code works only in the browser that asked for it
+    let asked = /(?:^|; )__Secure-brotion-ask=([\w-]{43})(?:;|$)/.exec(q.headers.cookie ?? '')?.[1];
+    if (!device && !asked) { asked = secret(); cookie = { 'set-cookie': `__Secure-brotion-ask=${asked}; Path=${BASE}; Max-Age=900; HttpOnly; Secure; SameSite=Lax` }; }
+    const ticket = tickets.give({ member, mail: who!.mail, device: device?.hash, name: label, board: q.headers.cookie ?? '', asked: hash(asked ?? '') });
+    // no-transform and data-cfasync: Cloudflare must not put its own scripts into this page
+    send(200, 'text/html; charset=utf-8', (device ? index : codePage).replace('<head>', `<head><meta name="ticket" content="${ticket}">`).replaceAll('<script src', '<script data-cfasync="false" src'), { 'content-security-policy': POLICY, 'cache-control': 'no-store, no-transform', ...cookie });
   })().catch(e => { log('error', String(e?.message).slice(0, 200)); if (!r.headersSent) send(502, 'text/plain', 'The board starts. Try again in a moment.'); });
 });
 
+let strangers = 0; // lines without a ticket yet
+const CHECK = Number(process.env.CHECK ?? 25_000);
 server.on('upgrade', (q, socket: Socket, first: Buffer) => {
   const key = q.headers['sec-websocket-key'];
   // The page has an origin of its own, so the browser sends "null". The ticket in the first message is the real check
-  if (q.url !== BASE + 'live' || q.headers.origin !== 'null' || !key) return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+  if (q.url !== BASE + 'live' || q.headers.origin !== 'null' || !key || strangers > 40) return void socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
   socket.setNoDelay(true);
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')}\r\n\r\n`);
-  let t: Ticket | undefined, d: ReturnType<typeof desk> | undefined;
+  let t: Ticket | undefined, d: ReturnType<typeof desk> | undefined, silent = 0;
+  strangers++;
   const late = setTimeout(() => line.close(), 8000);
   const say = (m: object) => line.send(JSON.stringify(m));
   const known = () => !!t?.device && devices().some(x => x.hash === t!.device);
@@ -127,7 +151,8 @@ server.on('upgrade', (q, socket: Socket, first: Buffer) => {
         t = tickets.take(j.ticket);
         clearTimeout(late);
         if (!t) return line.close();
-        if (!t.device) return sendCode(t).then(() => say({ what: 'sent', a: [] }), e => { log('mail', String(e.message).slice(0, 160)); say({ what: 'bad', a: ['The email with the code did not go out. Try again in a minute.'] }); });
+        strangers--;
+        if (!t.device) return sendCode(t).then(() => say({ what: 'sent', a: [] }), e => { log('mail', String(e.message).slice(0, 160)); say({ what: 'bad', a: [e.message === 'locked' ? 'Too many codes today. Try again tomorrow, or use a device that you already have.' : 'The email with the code did not go out. Try again in a minute.'] }); });
         d = desk(join(STATE, `boards-${t.member}.json`), (what, ...a) => {
           if (what !== 'data') return say({ what, a });
           const id = Buffer.from(a[0] as string);
@@ -135,7 +160,7 @@ server.on('upgrade', (q, socket: Socket, first: Buffer) => {
         }, wayTo(conf.members[t.member].host, conf.proxy));
         return say({ what: 'ready', a: [] });
       }
-      if (!t.device) { const bad = checkCode(t.member, j.code); return say(bad ? { what: 'bad', a: [bad] } : { what: 'ok', a: [grants.give({ member: t.member, name: t.name })] }); }
+      if (!t.device) { const bad = checkCode(t, j.code); return say(bad ? { what: 'bad', a: [bad] } : { what: 'ok', a: [grants.give({ member: t.member, name: t.name })] }); }
       try {
         if (!known()) throw new Error('This device was removed');
         const a = Array.isArray(j.a) ? j.a : [], mine = devices().filter(x => x.member === t!.member);
@@ -145,9 +170,17 @@ server.on('upgrade', (q, socket: Socket, first: Buffer) => {
         say({ n: j.n, ok: ok ?? null });
       } catch (e) { say({ n: j.n, error: (e as Error).message }); }
     },
-    close: () => { clearTimeout(late); clearInterval(alive); d?.stop().catch(() => {}); },
-  });
-  const alive = setInterval(() => { if (t?.device && !known()) return line.close(); say({ what: 'alive', a: [] }); }, 25_000);
+    close: () => { if (!t) strangers--; clearTimeout(late); clearInterval(alive); d?.stop().catch(() => {}); },
+    // Before the ticket nobody can send much
+  }, () => (t ? 2_500_000 : 1000));
+  // The line ends when the device was removed, or when this browser is not signed in to the board any more
+  const alive = setInterval(async () => {
+    if (!t) return;
+    if (t.device && !known()) return line.close();
+    try { silent = (await memberOf(t.board))?.id === t.member ? 0 : 99; } catch { silent++; }
+    if (silent > 3) return line.close();
+    say({ what: 'alive', a: [] });
+  }, CHECK);
 });
 
 for (const e of ['uncaughtException', 'unhandledRejection'] as const) process.on(e, x => log('error', String(x?.stack ?? x).slice(0, 400)));

@@ -20,8 +20,8 @@ export type Line = { send(data: string | Buffer): void; close(): void };
 type Hear = { message(data: Buffer, binary: boolean): void; close(why: string): void };
 
 /** WebSocket messages on an open socket: only what Rex and the page need (no compression, no fragments in the output). The client side masks. */
-export function wire(socket: Socket, first: Buffer, client: boolean, on: Hear): Line {
-  let done = false, rest = first, parts: Buffer[] = [], kind = 0;
+export function wire(socket: Socket, first: Buffer, client: boolean, on: Hear, most = () => 100_000_000): Line {
+  let done = false, rest = first, parts: Buffer[] = [], kind = 0, held = 0;
   const end = (why: string) => { if (!done) { done = true; socket.destroy(); on.close(why); } };
   const frame = (op: number, data: Buffer) => {
     if (done) return;
@@ -38,7 +38,7 @@ export function wire(socket: Socket, first: Buffer, client: boolean, on: Hear): 
       const masked = (rest[1] & 128) !== 0;
       if (n === 126) { if (rest.length < 4) return; n = rest.readUInt16BE(2); at = 4; }
       else if (n === 127) { if (rest.length < 10) return; n = Number(rest.readBigUInt64BE(2)); at = 10; }
-      if (masked === client || n > 100_000_000) return end('wrong message');
+      if (masked === client || held + n > most()) return end('wrong message');
       const key = masked ? rest.subarray(at, at + 4) : undefined;
       if (masked) at += 4;
       if (rest.length < at + n) return;
@@ -50,7 +50,8 @@ export function wire(socket: Socket, first: Buffer, client: boolean, on: Hear): 
       if (op === 10) continue;
       if (op) kind = op;
       parts.push(data);
-      if (fin) { const whole = parts.length > 1 ? Buffer.concat(parts) : parts[0]; parts = []; on.message(whole, kind === 2); }
+      held += n;
+      if (fin) { const whole = parts.length > 1 ? Buffer.concat(parts) : parts[0]; parts = []; held = 0; on.message(whole, kind === 2); }
     }
   };
   socket.on('data', d => { rest = rest.length ? Buffer.concat([rest, d]) : d; read(); });
@@ -243,7 +244,16 @@ export class Rex {
   }
   close(id: string) { const s = this.streams.get(id); this.streams.delete(id); s?.close(); }
 
-  write = (id: string, data: string) => this.call(id, 'write', { data });
+  /** Rex works on more requests at the same time, so two of them can change places. One at a time, and what comes meanwhile goes together. */
+  private readonly typed = new Map<string, { text: string; run: Promise<void> }>();
+  write(id: string, data: string): Promise<void> {
+    const old = this.typed.get(id);
+    if (old) { old.text += data; return old.run; }
+    const now = { text: data, run: Promise.resolve() };
+    this.typed.set(id, now);
+    now.run = (async () => { try { while (now.text) { const t = now.text; now.text = ''; await this.call(id, 'write', { data: t }); } } finally { this.typed.delete(id); } })();
+    return now.run;
+  }
 
   /** A new window in Rex. It is there in the Rex app too. */
   async create(folder: string, command: string[] | null, name: string): Promise<string> {
