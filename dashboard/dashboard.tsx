@@ -122,7 +122,7 @@ function Hero({ w }: { w: Widget }) {
   const { api, today, edit } = useApi();
   const dates = useDb(w.dates), tasks = useDb(w.tasks), decisions = useDb(w.decisions);
   const next = dates ? entriesOf(dates, undefined, undefined, api.me).filter(e => e.day >= today).sort((a, b) => (a.day + (a.time ?? '99')).localeCompare(b.day + (b.time ?? '99'))).slice(0, 5) : [];
-  const mine = tasks ? tasks.rows.filter(r => matches(r, { Owner: 'me', Status: 'not Done' }, api.me)) : [];
+  const mine = tasks ? tasks.rows.filter(r => !isDone(r) && matches(r, tasks.columns.some(c => c.name === 'Owner') ? { Owner: 'me' } : {}, api.me)) : []; // a private list has no owners
   const due = tasks && dateColumn(tasks)?.name;
   const day = (r: Row) => (due ? dayOf(r.cells[due]) : undefined);
   const late = mine.filter(r => (day(r) ?? '9') < today).length, now = mine.filter(r => day(r) === today).length;
@@ -395,9 +395,9 @@ function Calendar({ entries, view, add, google }: { entries: Entry[]; view: stri
   const days = view === 'week' ? Array.from({ length: 7 }, (_, i) => plus(monday(day), i)) : rolling ? Array.from({ length: 35 }, (_, i) => plus(monday(today), i)) : monthDays(day);
   const month = day.slice(0, 7);
   if (view === 'agenda') {
-    let left = 14; // about two weeks of work, always complete days
+    let left = 8; // always complete days
     const next = [...by.keys()].filter(d => d >= today).sort().filter(d => { const ok = left > 0; left -= by.get(d)!.length; return ok; });
-    return <div ref={box} className="bd-agenda">{google}{next.length ? next.map(d => <section key={d}><h3><b>{at(d).getDate()}</b>{long(d, { weekday: 'long', month: 'long' })}</h3><div>{by.get(d)!.map(e => <Item key={e.id} e={e} full />)}</div></section>) : <p className="bd-empty">No dates from today on.</p>}</div>;
+    return <div ref={box} className="bd-agenda">{google}{next.length ? next.map(d => <section key={d}><h3><b>{at(d).getDate()}</b><span>{long(d, { weekday: 'long' })}<small>{long(d, { month: 'long' })}</small></span></h3><div>{by.get(d)!.map(e => <Item key={e.id} e={e} full />)}</div></section>) : <p className="bd-empty">No dates from today on.</p>}</div>;
   }
   return (
     <div ref={box} className={`bd-cal ${wide ? 'bd-wide' : ''} bd-${view}`}>

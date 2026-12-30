@@ -17,7 +17,7 @@ AFFiNE without our change shows the recipe as text and breaks nothing.
 4. Make the page with `create_doc` and `folderId`, then `append_block` with `type: "code"`, `language: "yaml"`, `text`: the recipe. The dashboard is the first block on the page.
 5. Read the page back with `read_doc` and give the user the link.
 
-Change a page: read the code block with `read_doc`, change only the necessary lines, check, then write it with `edit_block_text`. Two people can change it at the same time, so read it directly before you write.
+Change a page: read the code block with `read_doc`, change only the necessary lines, check, then write it with `edit_block_text` (`edits: [{old_str, new_str}]`). Two people can change it at the same time, so send the `revision` of your last read as `expectedRevision`.
 
 ## The recipe
 

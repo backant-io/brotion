@@ -6,11 +6,32 @@ Brotion is a variation of [AFFiNE](https://github.com/toeverything/AFFiNE) Commu
 
 | Part | What it does |
 |---|---|
-| `plugins/brotion` | Claude plugin: reads and changes the board with your own account, with four skills |
+| `plugins/brotion` | Claude plugin: reads and changes the board with your own account, with five skills |
+| `dashboard` | Live overview pages: tasks, calendar, decisions, charts and links on one page |
 | `brand` | Name, colours, fonts, word mark and app icon. Change these files for your own brand |
 | `patch/apply.py` | Puts the brand into an AFFiNE checkout |
 | `build.sh`, `mac-sign.sh` | Build the web files and the Mac app |
 | `deploy` | Server setup with Docker, Cloudflare Tunnel and a backup each night |
+
+## Dashboards
+
+![A dashboard with sample data](docs/dashboard.png)
+
+A code block with the first line `# dashboard` is drawn as a live page. The rest of the block is a short recipe in YAML:
+
+```yaml
+# dashboard
+widgets:
+  - {type: hero, tasks: Tasks, dates: Dates, decisions: Decisions}
+  - {type: view, from: Tasks, where: {Status: not Done}, views: [list, board, month, timeline, table], span: 7}
+  - {type: calendar, from: [{db: Dates}, {db: Tasks, where: {Owner: me}}, google], span: 5}
+```
+
+People click, move and finish tasks on the page, and the changes go into the normal AFFiNE databases. Claude writes the same recipe and does not have to see the page. All parts and fields: [`plugins/brotion/skills/dashboard/SKILL.md`](plugins/brotion/skills/dashboard/SKILL.md). An AFFiNE without our patch shows the recipe as text.
+
+The page with the title "Home" opens first. `cd dashboard && npm install && npm run dev` shows the parts with sample data, without AFFiNE. `npm test` tests the logic.
+
+**Google Calendar** is a function of the AFFiNE server. Make an OAuth client (type "Web application") in the Google Cloud Console, with the Google Calendar API on and the redirect address `https://board.example.com/api/calendar/oauth/callback`. Put its id and secret into `calendar.google` in `config/config.json`. Then each person connects a calendar in Settings, Integrations.
 
 ## Use Claude with your board
 
@@ -30,6 +51,7 @@ Then type `/plugin configure brotion@brotion` in Claude Code and enter the passw
 | Skill | For |
 |---|---|
 | `board` | Find, read and change pages, tasks and decisions. Claude uses it by itself |
+| `dashboard` | Make overview pages, area pages, projects and project templates |
 | `/brotion:week` | Weekly review: late tasks, this week, open decisions, numbers |
 | `/brotion:meeting-notes` | Notes of a talk become a page, tasks and decisions |
 | `/brotion:new-board` | Makes the operations board in an empty workspace |
