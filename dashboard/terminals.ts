@@ -20,7 +20,7 @@ export function openTerminals() {
     timer = setTimeout(load, Math.min(8000 + tries++ * 4000, 30_000));
   };
   // The keyboard of a phone makes the visible part smaller, and a frame does not see that by itself
-  const size = () => { if (view) { box.style.height = `${view.height}px`; box.style.top = `${view.offsetTop}px`; } };
+  const size = () => { if (view) { box.style.height = `${view.height}px`; box.style.top = `${view.offsetTop}px`; box.classList.toggle('keys', view.height < innerHeight - 100); } };
   const hear = (e: MessageEvent) => {
     const m = e.source === frame?.contentWindow ? e.data?.brotionDev : undefined;
     if (!m) return;

@@ -29,6 +29,8 @@ const log = (...a: unknown[]) => console.log(new Date().toISOString(), ...a);
 
 /* ---------- devices ---------- */
 const FILE = join(STATE, 'devices.json');
+// A phone or Cloudflare can keep an old file. So each version of the files has its own address
+const VERSION = hash(['app.js', 'remote.js', 'app.css'].map(f => readFileSync(join(HERE, f), 'utf8')).join()).slice(0, 10);
 const devices = (): Device[] => { try { return JSON.parse(readFileSync(FILE, 'utf8')); } catch { return []; } };
 const keep = (l: Device[]) => { writeFileSync(FILE + '.new', JSON.stringify(l, null, 1), { mode: 0o600 }); renameSync(FILE + '.new', FILE); };
 const DAYS = 180, fresh = (d: Device) => Date.now() - Date.parse(d.last) < DAYS * 864e5;
@@ -125,7 +127,7 @@ const server = createServer((q, r) => {
     if (!device && !asked) { asked = secret(); cookie = { 'set-cookie': `__Secure-brotion-ask=${asked}; Path=${BASE}; Max-Age=900; HttpOnly; Secure; SameSite=Lax` }; }
     const ticket = tickets.give({ member, mail: who!.mail, device: device?.hash, name: label, board: q.headers.cookie ?? '', asked: bound() });
     // no-transform and data-cfasync: Cloudflare must not put its own scripts into this page
-    send(200, 'text/html; charset=utf-8', (device ? index : codePage).replace('<head>', `<head><meta name="ticket" content="${ticket}">`).replaceAll('<script src', '<script data-cfasync="false" src'), { 'content-security-policy': POLICY, 'cache-control': 'no-store, no-transform', ...cookie });
+    send(200, 'text/html; charset=utf-8', (device ? index : codePage).replace('<head>', `<head><meta name="ticket" content="${ticket}">`).replaceAll('<script src', '<script data-cfasync="false" src').replace(/(src|href)="(\w+\.(?:js|css))"/g, `$1="$2?v=${VERSION}"`), { 'content-security-policy': POLICY, 'cache-control': 'no-store, no-transform', ...cookie });
   })().catch(e => { log('error', String(e?.message).slice(0, 200)); if (!r.headersSent) send(502, 'text/plain', 'The board starts. Try again in a moment.'); });
 });
 

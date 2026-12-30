@@ -1,7 +1,7 @@
 #!/bin/bash
 # The board as an app for iPhone and iPad. Needs Xcode and xcodegen.
 #   ./phone/build.sh https://board.example.com TEAM_ID sim           for the simulator: phone/build/sim
-#   ./phone/build.sh https://board.example.com TEAM_ID phone         on the iPhone that is connected to this Mac
+#   ./phone/build.sh https://board.example.com TEAM_ID phone         on the iPhone that this Mac reaches, by cable or WLAN. The iPhone must be in the Apple account of the team
 #   ./phone/build.sh https://board.example.com TEAM_ID testflight    to TestFlight. First make the app in App Store Connect with the id of brand/brand.json
 set -euo pipefail
 cd "$(dirname "$0")"; ROOT=$(cd .. && pwd); OUT="$PWD/build"
@@ -16,13 +16,15 @@ xcodegen --quiet
 X=(xcodebuild -project Board.xcodeproj -scheme Board -derivedDataPath "$OUT/data" -quiet)
 case ${3:-sim} in
   sim) "${X[@]}" -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build; rm -rf "$OUT/sim"; mkdir -p "$OUT/sim"; cp -R "$OUT/data/Build/Products/Debug-iphonesimulator/$BOARD_NAME.app" "$OUT/sim/";;
-  phone) "${X[@]}" -configuration Release -destination 'generic/platform=iOS' -allowProvisioningUpdates build
-    D=$(xcrun devicectl list devices --hide-headers --columns Identifier State 2>/dev/null | awk '/connected|available/ && !/unavailable/ {print $1; exit}'); xcrun devicectl device install app --device "${D:?connect and unlock the iPhone}" "$OUT/data/Build/Products/Release-iphoneos/$BOARD_NAME.app";;
-  testflight) "${X[@]}" -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -archivePath "$OUT/Board.xcarchive" archive   # Apple signs it in the next step, so this Mac needs no key for it
+  phone|testflight) "${X[@]}" -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -archivePath "$OUT/Board.xcarchive" archive   # Apple signs it in the next step, so this Mac needs no key for it
+    [ "$3" = phone ] && HOW='<key>method</key><string>release-testing</string><key>destination</key><string>export</string>' || HOW='<key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>testFlightInternalTestingOnly</key><true/>'
     cat > "$OUT/export.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>$BOARD_TEAM</string><key>testFlightInternalTestingOnly</key><true/></dict></plist>
+<plist version="1.0"><dict>$HOW<key>teamID</key><string>$BOARD_TEAM</string></dict></plist>
 P
-    xcodebuild -exportArchive -archivePath "$OUT/Board.xcarchive" -exportOptionsPlist "$OUT/export.plist" -exportPath "$OUT/export" -allowProvisioningUpdates;;
+    rm -rf "$OUT/export"; xcodebuild -exportArchive -archivePath "$OUT/Board.xcarchive" -exportOptionsPlist "$OUT/export.plist" -exportPath "$OUT/export" -allowProvisioningUpdates
+    [ "$3" = testflight ] && exit 0
+    D=${4:-$(xcrun devicectl list devices 2>/dev/null | grep -E ' (connected|available)' | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -1)}
+    xcrun devicectl device install app --device "${D:?connect and unlock the iPhone}" "$OUT/export/$BOARD_NAME.ipa";;
 esac

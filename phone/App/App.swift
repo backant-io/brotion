@@ -49,15 +49,18 @@ final class Board: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownl
         web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = true
         web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.isOpaque = false // no white before the page is there
         #if DEBUG
         web.isInspectable = true
         #endif
         fill(web)
+        noKeyboardBar()
         makeProblem()
-        // The bars of the phone take the color of the page
+        // The text of the status bar is light on a dark page
         watch = [web.observe(\.themeColor) { [weak self] _, _ in self?.paint() }, web.observe(\.underPageBackgroundColor) { [weak self] _, _ in self?.paint() }]
         paint()
         #if DEBUG
+        if let js = ProcessInfo.processInfo.environment["BOARD_JS"] { web.configuration.userContentController.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: false)) }
         if let s = ProcessInfo.processInfo.environment["BOARD_COOKIES"] {
             let all = s.split(separator: ";").compactMap { p -> HTTPCookie? in
                 let kv = p.split(separator: "=", maxSplits: 1).map(String.init)
@@ -74,8 +77,19 @@ final class Board: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownl
     private func fill(_ v: UIView) {
         v.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(v)
-        let g = view.safeAreaLayoutGuide
-        NSLayoutConstraint.activate([v.topAnchor.constraint(equalTo: g.topAnchor), v.bottomAnchor.constraint(equalTo: g.bottomAnchor), v.leadingAnchor.constraint(equalTo: g.leadingAnchor), v.trailingAnchor.constraint(equalTo: g.trailingAnchor)])
+        // To the edges of the screen. The page keeps its content below the clock itself (safe-area in brand/theme.css)
+        NSLayoutConstraint.activate([v.topAnchor.constraint(equalTo: view.topAnchor), v.bottomAnchor.constraint(equalTo: view.bottomAnchor), v.leadingAnchor.constraint(equalTo: view.leadingAnchor), v.trailingAnchor.constraint(equalTo: view.trailingAnchor)])
+    }
+
+    /// iOS puts a bar with arrows above the keyboard. The developer view has its own keys there, and a page does not need it.
+    /// There is no setting for it, so the view that takes the text gets an empty bar.
+    private func noKeyboardBar() {
+        guard let content = web.scrollView.subviews.first(where: { String(describing: type(of: $0)).hasPrefix("WKContent") }), let old = object_getClass(content),
+              let new = objc_allocateClassPair(old, "BoardContent", 0) else { return }
+        let none: @convention(block) (AnyObject) -> AnyObject? = { _ in nil }
+        class_addMethod(new, #selector(getter: UIResponder.inputAccessoryView), imp_implementationWithBlock(none), "@@:")
+        objc_registerClassPair(new)
+        object_setClass(content, new)
     }
 
     private func paint() {
