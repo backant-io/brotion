@@ -18,7 +18,7 @@ case ${3:-sim} in
   sim) "${X[@]}" -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build; rm -rf "$OUT/sim"; mkdir -p "$OUT/sim"; cp -R "$OUT/data/Build/Products/Debug-iphonesimulator/$BOARD_NAME.app" "$OUT/sim/";;
   phone) "${X[@]}" -configuration Release -destination 'generic/platform=iOS' -allowProvisioningUpdates build
     D=$(xcrun devicectl list devices --hide-headers --columns Identifier State 2>/dev/null | awk '/connected|available/ && !/unavailable/ {print $1; exit}'); xcrun devicectl device install app --device "${D:?connect and unlock the iPhone}" "$OUT/data/Build/Products/Release-iphoneos/$BOARD_NAME.app";;
-  testflight) "${X[@]}" -configuration Release -destination 'generic/platform=iOS' -allowProvisioningUpdates -archivePath "$OUT/Board.xcarchive" archive
+  testflight) "${X[@]}" -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -archivePath "$OUT/Board.xcarchive" archive   # Apple signs it in the next step, so this Mac needs no key for it
     cat > "$OUT/export.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
