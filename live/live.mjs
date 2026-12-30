@@ -75,9 +75,12 @@ async function main() {
   const key = c.posthog && secret('POSTHOG_KEY', 'brotion-live', 'posthog');
   const [git, states, hog] = await Promise.all([go(github(c.github.org, c.github.repos)), Promise.all(c.sites.map(s => (s.planned ? 'Planned' : online(s.domain)))), key ? go(posthog(c.posthog, key)) : undefined]);
 
+  // Its own folder, that no other user of this computer can write: the program reads settings from its home
+  const home = path.join(os.homedir(), '.config/brotion-live/home');
+  fs.mkdirSync(home, { recursive: true, mode: 0o700 });
   await mcp.connect(new StdioClientTransport({
     command: process.execPath, args: [path.join(path.dirname(fileURLToPath(import.meta.url)), 'node_modules/affine-mcp-server/bin/affine-mcp')], stderr: 'ignore',
-    env: { PATH: process.env.PATH, HOME: os.tmpdir(), AFFINE_BASE_URL: c.server, AFFINE_EMAIL: c.email, AFFINE_PASSWORD: secret('BOARD_PASSWORD', c.keychain ?? 'brotion', c.email), AFFINE_LOGIN_AT_START: 'sync' },
+    env: { PATH: '/usr/bin:/bin', HOME: home, MCP_TRANSPORT: 'stdio', AFFINE_ALLOWED_WORKSPACES: c.workspace, AFFINE_ALLOWED_TOOLS: 'upsert_database_rows,read_database_cells,delete_database_row', AFFINE_BASE_URL: c.server, AFFINE_EMAIL: c.email, AFFINE_PASSWORD: secret('BOARD_PASSWORD', c.keychain ?? 'brotion', c.email), AFFINE_LOGIN_AT_START: 'sync' },
   }));
   const call = async (name, args) => { const r = await mcp.callTool({ name, arguments: { workspaceId: c.workspace, ...args } }, undefined, { timeout: 60000 }), t = r.content?.[0]?.text ?? ''; if (r.isError) throw new Error(`${name}: ${t.slice(0, 300)}`); return r.structuredContent ?? JSON.parse(t); };
   let changed = 0;
