@@ -133,7 +133,6 @@ export class BrandPage extends HTMLElement {
   private frames: HTMLIFrameElement[] = []; // the last one is the newest. An old one stays until the new one is ready
   private ends: (() => void)[] = [];
   private timer?: ReturnType<typeof setTimeout>;
-  private opened = 0;
 
   private get theme() { return (this.closest('[data-theme]') ?? document.documentElement).getAttribute('data-theme') ?? 'light'; }
 
@@ -167,6 +166,22 @@ export class BrandPage extends HTMLElement {
     this.append(f);
   }
 
+  private ask(href: string) {
+    this.querySelector('form')?.remove();
+    let to: URL;
+    if (href.startsWith('page:')) return this.host?.open(href);
+    try { to = new URL(href); } catch { return; }
+    if (to.protocol !== 'https:' && to.protocol !== 'http:') return;
+    const bar = document.createElement('form'), text = document.createElement('span'), yes = document.createElement('button'), no = document.createElement('button');
+    text.append('Open the website ', Object.assign(document.createElement('b'), { textContent: to.host }), '?');
+    yes.textContent = 'Open';
+    Object.assign(no, { textContent: 'Stay here', type: 'button', onclick: () => bar.remove() });
+    bar.onsubmit = e => { e.preventDefault(); bar.remove(); this.host?.open(to.href); };
+    bar.append(text, yes, no);
+    this.prepend(bar);
+    yes.focus();
+  }
+
   private readonly hear = (e: MessageEvent) => {
     const f = this.frames.find(x => inside(x) === e.source), m = e.data?.brandPage;
     if (!f || !m) return;
@@ -176,11 +191,8 @@ export class BrandPage extends HTMLElement {
       f.className = '';
       this.frames.splice(0, this.frames.indexOf(f)).forEach(x => x.remove());
     }
-    // Only a real click of the person opens a link, one link for each click, and only from the page that is visible
-    if (typeof m.open === 'string' && !f.className && navigator.userActivation?.isActive && Date.now() - this.opened > 700) {
-      this.opened = Date.now();
-      this.host?.open(m.open);
-    }
+    // The scripts of the page can send this too. So: only after a click, only from the page that has the focus, and a website only after a question
+    if (typeof m.open === 'string' && document.activeElement === f && navigator.userActivation?.isActive) this.ask(m.open);
     if (typeof m.to === 'number') {
       const mark = Object.assign(document.createElement('i'), { style: `position:absolute;top:${m.to - 16}px` });
       this.append(mark);
