@@ -136,3 +136,10 @@ input, textarea, select, button { font-family: inherit; }
 
 /* Sign-in: the word mark above the form */
 .brand-wordmark { display: block; width: 264px; max-width: 100%; height: auto; margin-bottom: 40px; color: var(--brand-ink); }
+
+/* Sign-in on a phone: space at the sides, and no picture behind the text */
+@media (max-width: 760px) {
+  div:has(> * > * > * > .brand-wordmark) { width: 100%; box-sizing: border-box; padding: 0 26px; }
+  div:has(.brand-wordmark) > div:not(:has(.brand-wordmark)) > img { display: none; }
+  .brand-wordmark { max-width: 220px; }
+}

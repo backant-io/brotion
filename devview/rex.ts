@@ -38,7 +38,7 @@ export function wire(socket: Socket, first: Buffer, client: boolean, on: Hear, m
       const masked = (rest[1] & 128) !== 0;
       if (n === 126) { if (rest.length < 4) return; n = rest.readUInt16BE(2); at = 4; }
       else if (n === 127) { if (rest.length < 10) return; n = Number(rest.readBigUInt64BE(2)); at = 10; }
-      if (masked === client || held + n > most()) return end('wrong message');
+      if (masked === client || held + n + 64 > most()) return end('wrong message');
       const key = masked ? rest.subarray(at, at + 4) : undefined;
       if (masked) at += 4;
       if (rest.length < at + n) return;
@@ -50,7 +50,7 @@ export function wire(socket: Socket, first: Buffer, client: boolean, on: Hear, m
       if (op === 10) continue;
       if (op) kind = op;
       parts.push(data);
-      held += n;
+      held += n + 64; // a small piece needs memory too
       if (fin) { const whole = parts.length > 1 ? Buffer.concat(parts) : parts[0]; parts = []; held = 0; on.message(whole, kind === 2); }
     }
   };

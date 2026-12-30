@@ -48,7 +48,7 @@ class Once<T> {
 }
 /** `board` is the sign-in to the board of the browser that opened the page. `asked` names this browser until it has a device key. */
 type Ticket = { member: string; mail: string; device?: string; name: string; board: string; asked: string };
-const tickets = new Once<Ticket>(60_000), grants = new Once<{ member: string; name: string }>(60_000);
+const tickets = new Once<Ticket>(60_000), grants = new Once<{ member: string; name: string; asked: string }>(60_000);
 const codes = new Map<string, { hash: string; until: number; left: number; sent: number }>(); // one for each browser that asks
 
 /** What an account did wrong in the last 24 hours. It is on the disk, so a restart does not give new tries. */
@@ -112,18 +112,18 @@ const server = createServer((q, r) => {
     if (name !== '' || q.headers['sec-fetch-mode'] !== 'navigate' || q.headers['sec-fetch-dest'] !== 'iframe') return send(404, 'text/plain');
     if (!member) return send(404, 'text/plain');
     let device = deviceOf(q, member), cookie = {};
-    const g = grants.take(url.searchParams.get('ok')), label = nameOf(q.headers['user-agent']);
-    if (!device && g?.member === member) {
+    // The code works only for this account and in the browser that asked for it. The same is true for the answer to a right code
+    let asked = /(?:^|; )__Secure-brotion-ask=([\w-]{43})(?:;|$)/.exec(q.headers.cookie ?? '')?.[1];
+    const bound = () => hash(`${member}:${asked}`), g = grants.take(url.searchParams.get('ok')), label = nameOf(q.headers['user-agent']);
+    if (!device && asked && g?.member === member && g.asked === bound()) {
       const v = secret(), now = new Date().toISOString();
       device = { hash: hash(v), member, name: g.name, since: now, last: now };
       keep([...devices().filter(fresh).slice(-29), device]);
       cookie = { 'set-cookie': `__Secure-brotion-dev=${v}; Path=${BASE}; Max-Age=${DAYS * 86400}; HttpOnly; Secure; SameSite=Lax` };
       log('new device', device.name);
     } else if (device) keep(devices().map(d => (d.hash === device!.hash ? { ...d, last: new Date().toISOString() } : d)));
-    // The code works only in the browser that asked for it
-    let asked = /(?:^|; )__Secure-brotion-ask=([\w-]{43})(?:;|$)/.exec(q.headers.cookie ?? '')?.[1];
     if (!device && !asked) { asked = secret(); cookie = { 'set-cookie': `__Secure-brotion-ask=${asked}; Path=${BASE}; Max-Age=900; HttpOnly; Secure; SameSite=Lax` }; }
-    const ticket = tickets.give({ member, mail: who!.mail, device: device?.hash, name: label, board: q.headers.cookie ?? '', asked: hash(asked ?? '') });
+    const ticket = tickets.give({ member, mail: who!.mail, device: device?.hash, name: label, board: q.headers.cookie ?? '', asked: bound() });
     // no-transform and data-cfasync: Cloudflare must not put its own scripts into this page
     send(200, 'text/html; charset=utf-8', (device ? index : codePage).replace('<head>', `<head><meta name="ticket" content="${ticket}">`).replaceAll('<script src', '<script data-cfasync="false" src'), { 'content-security-policy': POLICY, 'cache-control': 'no-store, no-transform', ...cookie });
   })().catch(e => { log('error', String(e?.message).slice(0, 200)); if (!r.headersSent) send(502, 'text/plain', 'The board starts. Try again in a moment.'); });
@@ -160,7 +160,7 @@ server.on('upgrade', (q, socket: Socket, first: Buffer) => {
         }, wayTo(conf.members[t.member].host, conf.proxy));
         return say({ what: 'ready', a: [] });
       }
-      if (!t.device) { const bad = checkCode(t, j.code); return say(bad ? { what: 'bad', a: [bad] } : { what: 'ok', a: [grants.give({ member: t.member, name: t.name })] }); }
+      if (!t.device) { const bad = checkCode(t, j.code); return say(bad ? { what: 'bad', a: [bad] } : { what: 'ok', a: [grants.give({ member: t.member, name: t.name, asked: t.asked })] }); }
       try {
         if (!known()) throw new Error('This device was removed');
         const a = Array.isArray(j.a) ? j.a : [], mine = devices().filter(x => x.member === t!.member);

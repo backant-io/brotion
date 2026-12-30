@@ -7,3 +7,7 @@ node_modules/
 relay/node_modules/
 deploy/face/node_modules/
 /devview/dist/
+/phone/build/
+/phone/Board.xcodeproj/
+/phone/App/Info.plist
+/phone/App/Assets.xcassets/

@@ -1,0 +1,36 @@
+name: Board
+options:
+  deploymentTarget: { iOS: "17.0" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ${BOARD_TEAM}
+    MARKETING_VERSION: ${BOARD_VERSION}
+    CURRENT_PROJECT_VERSION: ${BOARD_BUILD}
+targets:
+  Board:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ${BOARD_ID}
+        PRODUCT_NAME: ${BOARD_NAME}
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: ${BOARD_NAME}
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        BoardServer: ${BOARD_SERVER}
+        UILaunchScreen: { UIColorName: Paper }
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: To take a picture for a page.
+        NSMicrophoneUsageDescription: To record sound for a page.
+        NSPhotoLibraryAddUsageDescription: To save a picture from a page.
