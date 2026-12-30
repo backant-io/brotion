@@ -1,11 +1,12 @@
 // "Home" at the top of the sidebar: the page with this title. Brotion opens it first.
-import { MenuLinkItem } from '@affine/core/modules/app-sidebar/views';
+import { MenuItem, MenuLinkItem } from '@affine/core/modules/app-sidebar/views';
+import { DesktopApiService } from '@affine/core/modules/desktop-api';
 import { DocsService } from '@affine/core/modules/doc';
 import { WorkbenchService } from '@affine/core/modules/workbench';
-import { HomeIcon } from '@blocksuite/icons/rc';
-import { LiveData, useLiveData, useService } from '@toeverything/infra';
+import { CodeBlockIcon, HomeIcon } from '@blocksuite/icons/rc';
+import { LiveData, useLiveData, useService, useServiceOptional } from '@toeverything/infra';
 import { combineLatest, map } from 'rxjs';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 export const HomeLink = () => {
   const docs = useService(DocsService), { workbench } = useService(WorkbenchService);
@@ -22,4 +23,12 @@ export const HomeLink = () => {
     return () => clearTimeout(t);
   }, [home, path, workbench]);
   return home ? <MenuLinkItem icon={<HomeIcon />} active={path === `/${home}`} to={`/${home}`}>Home</MenuLinkItem> : null;
+};
+
+/** Opens the window with the terminals. Only in the Mac app, and only on a computer that has Rex. */
+export const DevLink = () => {
+  const ui = useServiceOptional(DesktopApiService)?.handler.ui as { hasDevView?: () => Promise<boolean>; openDevView?: () => Promise<void> } | undefined;
+  const [here, setHere] = useState(false);
+  useEffect(() => { ui?.hasDevView?.().then(setHere, () => {}); }, [ui]);
+  return here ? <MenuItem icon={<CodeBlockIcon />} onClick={() => void ui?.openDevView?.()}>Developer view</MenuItem> : null;
 };

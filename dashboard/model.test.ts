@@ -71,3 +71,8 @@ test('a part keeps the height of its content until someone makes it smaller', ()
   assert.equal(resized(w, start, -900, 0, 100, 400).span, 3);
   assert.deepEqual(moved(['a', 'b', 'c'], 0, 2), ['b', 'c', 'a']);
 });
+
+test('the choice for the raw tables stays, and a wrong value is named', () => {
+  assert.equal(readRecipe('tables: hidden\nwidgets: [{type: recent}]').tables, 'hidden');
+  assert.match(readRecipe('tables: none\nwidgets: [{type: recent}]').problems[0], /only value/);
+});

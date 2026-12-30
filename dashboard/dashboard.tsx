@@ -226,11 +226,11 @@ function ViewWidget({ w }: { w: Widget }) {
               )}
               {!api.readonly && <button type="button" className="bd-icon" title={`New in ${db.name}`} aria-label={`New in ${db.name}`} onClick={() => edit(db, null, chosen !== 'All' && people ? { [people.name]: [chosen === 'Me' ? api.me : chosen] } : {})}><PlusIcon /></button>}
             </Head>
-            {view === 'board' ? <Board db={db} rows={rows} by={typeof w.group === 'string' && db.columns.find(c => c.name === w.group)?.type !== 'date' ? w.group : 'Status'} color={color} />
+            {view === 'board' ? <Board db={db} rows={rows} by={typeof w.group === 'string' && db.columns.find(c => c.name === w.group)?.type !== 'date' ? w.group : 'Status'} color={color} date={w.date} past={w.late === false} />
               : view === 'table' ? <Table db={db} rows={rows} fields={w.fields} />
               : view === 'gallery' ? <Gallery db={db} rows={rows} fields={w.fields} color={color} />
               : view === 'timeline' ? <Timeline db={db} rows={rows} lane={w.color} color={color} date={w.date} />
-              : view === 'list' ? <List db={db} rows={rows} group={w.group ?? dateColumn(db)?.name} limit={w.limit} color={color} />
+              : view === 'list' ? <List db={db} rows={rows} group={w.group ?? (w.late === false ? undefined : dateColumn(db, w.date)?.name)} limit={w.limit} color={color} date={w.date} past={w.late === false} />
               : <Calendar entries={entriesOf(db, w.date, where, api.me, color)} view={view} add={day => edit(db, null, { [dateColumn(db, w.date)!.name]: toValue(day) })} />}
             {rows.length === 0 && view !== 'month' && view !== 'week' && <p className="bd-empty">{db.rows.length ? 'Nothing here with this choice.' : 'Nothing here yet. Add the first one with the plus sign.'} </p>}
           </>
@@ -246,10 +246,17 @@ function Check({ db, row }: { db: Db; row: Row }) {
   return <button type="button" className="bd-check" role="checkbox" aria-checked={done} aria-label={done ? `Open “${row.title}” again` : `Finish “${row.title}”`} disabled={api.readonly} onClick={() => toggle(api, db, row)}><DoneIcon /></button>;
 }
 
-function List({ db, rows, group, limit = 6, color }: { db: Db; rows: Row[]; group?: string; limit?: number; color: (r: Row) => string | undefined }) {
+/** The date of a row: a deadline, or with "late: false" only the day when something happened. */
+function When({ day, row, past }: { day: string; row: Row; past?: boolean }) {
+  const { today } = useApi();
+  return past ? <time dateTime={day}>{long(day, { day: 'numeric', month: 'short' })}</time> : <time dateTime={day} className={day < today && !isDone(row) ? 'bd-late' : ''}>{dueText(day, today)}</time>;
+}
+
+type Dated = { date?: string; past?: boolean };
+function List({ db, rows, group, limit = 6, color, date, past }: { db: Db; rows: Row[]; group?: string; limit?: number; color: (r: Row) => string | undefined } & Dated) {
   const { today, edit } = useApi();
   const [all, setAll] = useState<Record<string, boolean>>({});
-  const due = dateColumn(db)?.name, canFinish = db.columns.some(c => (c.name === 'Status' && c.options.some(o => o.value === 'Done')) || c.name === 'Done');
+  const due = dateColumn(db, date)?.name, canFinish = db.columns.some(c => (c.name === 'Status' && c.options.some(o => o.value === 'Done')) || c.name === 'Done');
   const people = db.columns.find(c => c.name === 'Owner' || c.name === 'Who')?.name;
   return (
     <div className="bd-list">
@@ -266,7 +273,7 @@ function List({ db, rows, group, limit = 6, color }: { db: Db; rows: Row[]; grou
                     {canFinish ? <Check db={db} row={r} /> : <i className="bd-bullet" />}
                     <button type="button" className="bd-title" onClick={() => edit(db, r)}>{r.title}</button>
                     {people && <People names={list(r.cells[people] as string)} />}
-                    {d && <time dateTime={d} className={d < today && !isDone(r) ? 'bd-late' : ''}>{dueText(d, today)}</time>}
+                    {d && <When day={d} row={r} past={past} />}
                   </li>
                 );
               })}
@@ -279,10 +286,10 @@ function List({ db, rows, group, limit = 6, color }: { db: Db; rows: Row[]; grou
   );
 }
 
-function Board({ db, rows, by, color }: { db: Db; rows: Row[]; by: string; color: (r: Row) => string | undefined }) {
+function Board({ db, rows, by, color, date, past }: { db: Db; rows: Row[]; by: string; color: (r: Row) => string | undefined } & Dated) {
   const { api, today, edit } = useApi();
   const [over, setOver] = useState('');
-  const due = dateColumn(db)?.name, people = db.columns.find(c => c.name === 'Owner' || c.name === 'Who')?.name, multi = db.columns.find(c => c.name === by)?.type === 'multi-select';
+  const due = dateColumn(db, date)?.name, people = db.columns.find(c => c.name === 'Owner' || c.name === 'Who')?.name, multi = db.columns.find(c => c.name === by)?.type === 'multi-select';
   const [more, setMore] = useState<Record<string, number>>({});
   return (
     <div className="bd-board">
@@ -297,7 +304,7 @@ function Board({ db, rows, by, color }: { db: Db; rows: Row[]; by: string; color
               return (
                 <article key={r.id} className={tone(color(r))} draggable={!api.readonly} onDragStart={e => { e.stopPropagation(); e.dataTransfer.setData('text/bd-row', r.id); e.dataTransfer.effectAllowed = 'move'; }}>
                   <button type="button" className="bd-title" onClick={() => edit(db, r)}>{r.title}</button>
-                  <footer>{d && <time dateTime={d} className={d < today && !isDone(r) ? 'bd-late' : ''}>{dueText(d, today)}</time>}{people && <People names={list(r.cells[people] as string)} />}</footer>
+                  <footer>{d && <When day={d} row={r} past={past} />}{people && <People names={list(r.cells[people] as string)} />}</footer>
                 </article>
               );
             })}
@@ -533,7 +540,7 @@ function Chart({ w }: { w: Widget }) {
   const box = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(640), [hover, setHover] = useState<string>(), [table, setTable] = useState(false);
   useEffect(() => { const o = new ResizeObserver(([e]) => setW(Math.max(280, e.contentRect.width))); o.observe(box.current!); return () => o.disconnect(); }, []);
-  const lines = list(w.lines).map((l: any) => { const [n, y] = split(l.value); const db = api.db(n); return { name: String(l.label), kind: String(l.as ?? 'goal'), db, p: db ? points(db, undefined, y).filter(x => (l.as !== 'real' || x[0] <= today) && (!w.until || x[0] <= w.until)) : [] }; });
+  const lines = list(w.lines).map((l: any) => { const [n, y] = split(l.value); const db = api.db(n); return { name: String(l.label), kind: String(l.as ?? (l.color ? 'plain' : 'goal')), tone: l.color ? tone(l.color) : '', db, p: db ? points(db, undefined, y).filter(x => ((l.as ? l.as !== 'real' : !l.color) || x[0] <= today) && (!w.until || x[0] <= w.until)) : [] }; });
   const days = [...new Set(lines.flatMap(l => l.p.map(p => p[0])))].sort(), H = 250, L = 46, R = 92, T = 14, B = 26;
   const body = () => {
     if (days.length < 2) return <p className="bd-empty">{lines.some(l => l.db === null) ? 'A database of this chart does not exist.' : 'The chart starts with two dates.'}</p>;
@@ -552,11 +559,11 @@ function Chart({ w }: { w: Widget }) {
           {Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step).map(v => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="bd-gridline" /><text x={L - 8} y={y(v) + 4} textAnchor="end">{short(v)}</text></g>)}
           {months.filter((_, i) => i % skip === 0).map(d => <text key={d} x={x(d)} y={H - 6} textAnchor="middle">{long(d, { month: 'short' })}</text>)}
           {today >= days[0] && today <= days.at(-1)! && <line x1={x(today)} x2={x(today)} y1={T} y2={H - B} className="bd-nowline" />}
-          {lines.map(l => <g key={l.name} className={`bd-line-${l.kind}`}><path d={l.p.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}`).join('')} />{l.kind === 'real' && l.p.length > 0 && <circle cx={x(l.p.at(-1)![0])} cy={y(l.p.at(-1)![1])} r={5} />}</g>)}
+          {lines.map(l => <g key={l.name} className={`bd-line-${l.kind} ${l.tone}`}><path d={l.p.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}`).join('')} />{l.kind === 'real' && l.p.length > 0 && <circle cx={x(l.p.at(-1)![0])} cy={y(l.p.at(-1)![1])} r={5} />}</g>)}
           {ends.map(e => <text key={e.l.name} x={e.x + 9} y={e.y + 4} className="bd-end">{e.l.name}</text>)}
           {hover && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} className="bd-hover" />}
         </svg>
-        {hover && <div className="bd-tip" style={{ left: Math.min(x(hover) + 10, W - 190) }}><time>{long(hover, { day: 'numeric', month: 'long' })}</time>{lines.map(l => { const v = valueAt(l.p, hover); return v === undefined ? null : <div key={l.name} className={`bd-line-${l.kind}`}><svg width="18" height="8"><path d="M0 4H18" /></svg><b>{v.toLocaleString('en-GB')}{w.unit ? ` ${w.unit}` : ''}</b> {l.name}</div>; })}</div>}
+        {hover && <div className="bd-tip" style={{ left: Math.min(x(hover) + 10, W - 190) }}><time>{long(hover, { day: 'numeric', month: 'long' })}</time>{lines.map(l => { const v = valueAt(l.p, hover); return v === undefined ? null : <div key={l.name} className={`bd-line-${l.kind} ${l.tone}`}><svg width="18" height="8"><path d="M0 4H18" /></svg><b>{v.toLocaleString('en-GB')}{w.unit ? ` ${w.unit}` : ''}</b> {l.name}</div>; })}</div>}
       </div>
     );
   };
@@ -761,19 +768,20 @@ function Part({ w, i, all, change, save }: { w: Widget; i: number; all: Widget[]
 
 export function Dashboard({ recipe, api, today = iso(new Date()) }: { recipe: string; api: Api; today?: string }) {
   const r: Recipe = useMemo(() => readRecipe(recipe), [recipe]);
-  const [change, setChange] = useState(false);
+  const [change, setChange] = useState(false), [tables, setTables] = useState(false);
   const [panel, setPanel] = useState<{ db: Db; row: Row | null; first?: Record<string, Value>; n: number }>();
-  const save = (widgets: Widget[]) => api.save(toYaml({ ...(Object.keys(r.colors).length ? { colors: r.colors } : {}), widgets }, { lineWidth: 0 }));
+  const save = (widgets: Widget[]) => api.save(toYaml({ ...(Object.keys(r.colors).length ? { colors: r.colors } : {}), ...(r.tables ? { tables: r.tables } : {}), widgets }, { lineWidth: 0 }));
   const ctx = useMemo<Ctx>(() => ({ api, today, colors: r.colors, edit: (db, row, first) => setPanel({ db, row, first, n: Math.random() }), change: api.readonly || change ? undefined : () => setChange(true) }), [api, today, r.colors, change]);
   return (
     <C.Provider value={ctx}>
-      <div className={`bd ${change ? 'bd-changing' : ''}`}>
+      <div className={`bd ${change ? 'bd-changing' : ''} ${r.tables === 'hidden' && !tables ? 'bd-tables-off' : ''}`}>
         {r.problems.length > 0 && <div className="bd-problems" role="alert"><WarningIcon /><ul>{r.problems.map(p => <li key={p}>{p}</li>)}</ul></div>}
         <div className="bd-main">
           {r.widgets.map((w, i) => <Part key={`${i}${w.type}`} w={w} i={i} all={r.widgets} change={change} save={save} />)}
         </div>
         {!api.readonly && (
           <div className={change ? 'bd-foot bd-foot-on' : 'bd-foot'}>
+            {r.tables === 'hidden' && !change && <button type="button" className="bd-btn" aria-pressed={tables} onClick={() => setTables(!tables)}>{tables ? 'Hide the tables' : 'Show the tables'}</button>}
             {change && <select aria-label="Add a part" value="" onChange={e => { const t = e.target.value; if (t) save([...r.widgets, { type: t, ...START[t], span: WIDGETS[t].span }]); }}><option value="">Add a part</option>{Object.entries(WIDGETS).map(([k, d]) => <option key={k} value={k}>{k}: {d.help}</option>)}</select>}
             {change && <button type="button" className="bd-btn" onClick={() => api.code()}>All as text</button>}
             <button type="button" className={change ? 'bd-btn bd-go' : 'bd-btn'} onClick={() => setChange(!change)}>{change ? 'Finish' : <><EditIcon />Arrange this page</>}</button>

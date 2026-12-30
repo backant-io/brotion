@@ -31,17 +31,18 @@ widgets:
 
 - `from`: the title of the page that has the database. A page with more than one database: `Page title / Database title`. A database on the same page: its own title. The same page comes first.
 - `span`: width from 3 to 12. Parts that together have 12 are side by side. `height`: a fixed height in pixels, the rest scrolls. People change order and size with the mouse ("Arrange"), so do not put them back.
+- `tables: hidden` beside `colors`: the databases on the same page are not drawn a second time as raw tables. A button shows them.
 - `where`: all lines must be true. `me` is the person who looks at the page. `not X`, a list `[A, B]` for "one of", `empty`.
 - Colors: sales, marketing, support, finance, people, dev, ops, legal. Symbols: the same names and office, energy, holding, book.
 
 | type | What it shows | Fields (*must be there) |
 |---|---|---|
 | hero | The head: date of today, or `title: page` for the name of the page. One sentence with the state, the next five dates, buttons | title, text, color, tasks, dates, decisions, buttons: `{label, add: Database}`, `{label, template: Page title}`, `{label, to: Page title}`, `{label, url}` |
-| view | A database: `views: [list, board, month, week, agenda, timeline, gallery, table]`, the first is the start | from*, views, where, group, sort (`-Due` for down), date, fields, color (a column), limit, people (`all` or `false`) |
+| view | A database: `views: [list, board, month, week, agenda, timeline, gallery, table]`, the first is the start | from*, views, where, group, sort (`-Due` for down), date, fields, color (a column), limit, people (`all` or `false`), `late: false` when the date is not a deadline |
 | calendar | One calendar from more databases: `from: [{db: Dates}, {db: Tasks, where: {Owner: me}}, google]` | from*, views: [month, week, agenda], color |
 | decide | Open decisions with the advice and one click to decide. Columns: Status (Open, Decided), By, Advice, Answer | from*, where, limit |
 | numbers | Large numbers with a goal: `{label, unit, now: Database.Column, goal: Database.Column}`. The last value until today, against the next goal | items* |
-| chart | Lines over time: `{label, as: goal, value: Database.Column}`. `as` is real, goal or likely | lines*, unit, until |
+| chart | Lines over time: `{label, as: goal, value: Database.Column}`. `as` is real, goal or likely. To compare more things of the same kind, use `color` and no `as` | lines*, unit, until |
 | doors | Large links to areas: `{title, to, color, symbol, text, tasks: {from, where}, dates: {from, where}, links: [Page title]}` | items*, style: small |
 | papers | Important pages as covers: `{to, label, color, text}` | items* |
 | recent | Pages that changed last | limit |

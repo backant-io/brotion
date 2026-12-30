@@ -202,9 +202,20 @@ def behaviour(server):
          ("stable: 'affine'", f"stable: '{scheme}'"))
     edit('packages/frontend/apps/electron/src/main/deep-link.ts', ("buildType === 'stable' ? 'affine'", f"buildType === 'stable' ? '{scheme}'"))
 
-    # Updates come from us, not from AFFiNE
+    # Updates come from our own server: /download/latest-mac.yml, made by mac-sign.sh. macOS installs only an app with the same Apple signature.
+    # The version of the app is the version of AFFiNE and our own number (file RELEASE): 0.27.5 and 1 give 0.27.501
     edit('packages/frontend/apps/electron/src/main/updater/electron-updater.ts',
-         ("const disabled = buildType === 'internal' || isDev;", "const disabled = Boolean(buildType) || isDev; // brand: off"))
+         ("const disabled = buildType === 'internal' || isDev;", 'const disabled = isDev || !isMacOS();'),
+         ("import { buildType } from '../config';", "import { isMacOS } from '../../shared/utils';\nimport { buildType } from '../config';"),
+         ("import { AFFiNEUpdateProvider } from './affine-update-provider';\n", ''),
+         (re.compile(r'AFFiNEUpdateProvider\.configFeed\(\{.*?\}\);', re.S), f"{{ provider: 'generic', url: {json.dumps(server + '/download')} }} as const;"),
+         ('autoUpdater.autoInstallOnAppQuit = false;', 'autoUpdater.autoInstallOnAppQuit = true;'),
+         ('        configured &&\n', ''),
+         ('  // check update whenever the window is activated\n', '  setTimeout(() => { checkForUpdates().catch(err => logger.error(\'Error checking for updates\', err)); }, 20_000);\n\n  // check update whenever the window is activated\n'))
+    major, minor, small = json.loads((AF / 'package.json').read_text())['version'].split('.')
+    own = f"{major}.{minor}.{int(small) * 100 + int((ROOT / 'RELEASE').read_text())}"
+    edit('packages/frontend/apps/electron/package.json', (re.compile(r'"version": "[^"]+"'), f'"version": "{own}"'))
+    edit('packages/frontend/apps/electron/resources/app-update.yml', (re.compile(r'\A.+', re.S), f'provider: generic\nurl: {server}/download\nupdaterCacheDirName: {CFG["scheme"]}-updater\n'))
 
     # AFFiNE 0.27.5 crashes when it closes a tab, changes the workspace or quits (Segmentation fault in MessagePort::Close):
     # it closes two ports that it has already sent to other processes. They close by themselves when a page ends
@@ -258,8 +269,8 @@ def dashboard():
     for f in ('affine.tsx', 'dashboard.tsx', 'model.ts', 'page.ts', 'symbols.tsx', 'home.tsx', 'style.css'):
         shutil.copyfile(ROOT / 'dashboard' / f, AF / ext / 'dashboard' / f)
     edit('packages/frontend/core/src/components/root-app-sidebar/index.tsx',
-         ("import { WorkspaceNavigator } from '../workspace-selector';", "import { HomeLink } from '../../blocksuite/view-extensions/dashboard/home';\nimport { WorkspaceNavigator } from '../workspace-selector';"),
-         ('        <AllDocsButton />\n', '        <HomeLink />\n        <AllDocsButton />\n'))
+         ("import { WorkspaceNavigator } from '../workspace-selector';", "import { DevLink, HomeLink } from '../../blocksuite/view-extensions/dashboard/home';\nimport { WorkspaceNavigator } from '../workspace-selector';"),
+         ('        <AllDocsButton />\n', '        <HomeLink />\n        <AllDocsButton />\n        <DevLink />\n'))
     edit(ext + 'code-block-preview/index.ts',
          ("import { z } from 'zod';\n", "import { z } from 'zod';\n\nimport { dashboardEffects, dashboardPreview, pagePreview } from '../dashboard/affine';"),
          ('    htmlPreviewEffects();\n', '    htmlPreviewEffects();\n    dashboardEffects();\n'),
@@ -291,6 +302,22 @@ export type CodeBlockPreviewRenderer"""))
     edit(code + 'code-toolbar/components/preview-button.ts',
          ('CodeBlockPreviewIdentifier }', 'CodeBlockPreviewIdentifier, previewLang }'),
          ("const lang = this.blockComponent.model.props.language$.value ?? '';", 'const lang = previewLang(this.blockComponent.model);'))
+
+
+def developer_view():
+    """A window of the Mac app with the terminals of Rex on the same Mac (folder devview). Not a part of the web page."""
+    app, dev = 'packages/frontend/apps/electron/', ROOT / 'devview'
+    subprocess.run('npm ci --ignore-scripts --silent --no-fund --no-audit && node build.mjs', shell=True, cwd=dev, check=True)
+    (AF / app / 'src/main/dev-view').mkdir(exist_ok=True)
+    for f in ('window.ts', 'desk.ts', 'rex.ts'):
+        shutil.copyfile(dev / f, AF / app / 'src/main/dev-view' / f)
+    shutil.copytree(dev / 'dist', AF / app / 'resources/dev-view', dirs_exist_ok=True)
+    edit(app + 'src/main/application-menu/create.ts',
+         ("import { logger, revealLogFile } from '../logger';", "import { openDevView, rexIsHere } from '../dev-view/window';\nimport { logger, revealLogFile } from '../logger';"),
+         ("        {\n          role: 'windowMenu',\n        },\n", "        {\n          role: 'windowMenu',\n        },\n        {\n          label: 'Developer view',\n          accelerator: 'CommandOrControl+Shift+D',\n          visible: rexIsHere(),\n          click: () => { openDevView().catch(console.error); },\n        },\n"))
+    edit(app + 'src/main/ui/handlers.ts',
+         ("import { logger } from '../logger';", "import { openDevView, rexIsHere } from '../dev-view/window';\nimport { logger } from '../logger';"),
+         ('export const uiHandlers = {\n', 'export const uiHandlers = {\n  // The page of the board can only open the window. It gets nothing from it\n  hasDevView: async () => rexIsHere(),\n  openDevView: async () => openDevView(),\n'))
 
 
 def desktop():
@@ -326,7 +353,7 @@ if __name__ == '__main__':
         sys.exit('STOP: --server must be like https://board.example.com')
     if subprocess.run(['git', 'status', '--porcelain', '-uno'], cwd=AF, capture_output=True, text=True).stdout:
         sys.exit('STOP: the AFFiNE folder has changes. Run: git checkout -f && git clean -fd packages blocksuite tools')
-    behaviour(a.server), look(), dashboard(), desktop(), translations(), fixed_texts()
+    behaviour(a.server), look(), dashboard(), developer_view(), desktop(), translations(), fixed_texts()
     rest = left_over()
     print('\n'.join(rest))
     print(f'{NAME}: branded. Places with the old name: {len(rest)}')

@@ -27,3 +27,11 @@ codesign --sign "$ID" --timestamp "$DMG"
 xcrun notarytool submit "$DMG" --keychain-profile "$PROFILE" --wait | tail -4
 xcrun stapler staple -q "$DMG"
 spctl -a -t open --context context:primary-signature -vv "$DMG"
+
+# For the update of apps that are already on a Mac: the same app as a zip, and the file that names it
+V=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist"); ZIP="$NAME-$V-arm64.zip"
+xcrun stapler staple -q "$APP"
+ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT/$ZIP"
+SUM=$(openssl dgst -sha512 -binary "$OUT/$ZIP" | base64 | tr -d '\n')
+printf 'version: %s\nfiles:\n  - url: %s\n    sha512: %s\n    size: %s\npath: %s\nsha512: %s\nreleaseDate: "%s"\n' "$V" "$ZIP" "$SUM" "$(stat -f %z "$OUT/$ZIP")" "$ZIP" "$SUM" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" > "$OUT/latest-mac.yml"
+echo "Put $NAME-arm64.dmg, $ZIP and, as the last one, latest-mac.yml into the folder /download of the server"

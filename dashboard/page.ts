@@ -173,13 +173,16 @@ export class BrandPage extends HTMLElement {
     try { to = new URL(href); } catch { return; }
     if (to.protocol !== 'https:' && to.protocol !== 'http:') return;
     const bar = document.createElement('form'), text = document.createElement('span'), yes = document.createElement('button'), no = document.createElement('button');
-    text.append('Open the website ', Object.assign(document.createElement('b'), { textContent: to.host }), '?');
+    text.append('Open the website ', Object.assign(document.createElement('b'), { textContent: to.host }), '? ', Object.assign(document.createElement('small'), { textContent: to.href.length > 90 ? to.href.slice(0, 90) + '…' : to.href }));
     yes.textContent = 'Open';
+    // Not ready at once, and without the focus: a page must not catch a key or a click that the person made for something else
+    yes.disabled = true;
+    setTimeout(() => { yes.disabled = false; }, 700);
     Object.assign(no, { textContent: 'Stay here', type: 'button', onclick: () => bar.remove() });
-    bar.onsubmit = e => { e.preventDefault(); bar.remove(); this.host?.open(to.href); };
+    bar.onsubmit = e => { e.preventDefault(); if (yes.disabled || !e.isTrusted) return; bar.remove(); this.host?.open(to.href); };
     bar.append(text, yes, no);
     this.prepend(bar);
-    yes.focus();
+    no.focus();
   }
 
   private readonly hear = (e: MessageEvent) => {
