@@ -25,10 +25,14 @@ export const HomeLink = () => {
   return home ? <MenuLinkItem icon={<HomeIcon />} active={path === `/${home}`} to={`/${home}`}>Home</MenuLinkItem> : null;
 };
 
-/** Opens the window with the terminals. Only in the Mac app, and only on a computer that has Rex. */
+/**
+ * Opens the terminals of this computer (devview). In the Mac app it is a window. In a browser it is a page of the local service,
+ * and the link is only in a browser that the service has paired: apps/web/src/index.tsx keeps the mark.
+ */
 export const DevLink = () => {
   const ui = useServiceOptional(DesktopApiService)?.handler.ui as { hasDevView?: () => Promise<boolean>; openDevView?: () => Promise<void> } | undefined;
-  const [here, setHere] = useState(false);
+  const [here, setHere] = useState(() => BUILD_CONFIG.isWeb && localStorage.getItem('brotion-dev') === '1');
   useEffect(() => { ui?.hasDevView?.().then(setHere, () => {}); }, [ui]);
-  return here ? <MenuItem icon={<CodeBlockIcon />} onClick={() => void ui?.openDevView?.()}>Developer view</MenuItem> : null;
+  const open = () => { if (ui) void ui.openDevView?.(); else window.open('http://brotion.localhost:8791/', 'brotion-dev'); };
+  return here ? <MenuItem icon={<CodeBlockIcon />} onClick={open}>Developer view</MenuItem> : null;
 };

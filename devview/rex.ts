@@ -16,50 +16,60 @@ export type Term = {
   state: 'asks' | 'works' | 'done' | 'quiet' | 'shell'; since?: string; note?: string;
 };
 
-type Line = { send(data: string | Buffer): void; close(): void };
+export type Line = { send(data: string | Buffer): void; close(): void };
+type Hear = { message(data: Buffer, binary: boolean): void; close(why: string): void };
 
-/** A WebSocket client for a Unix socket: only what Rex needs (no compression, no fragments in the output). */
-export function connect(path: string, protocol: string, on: { open(line: Line): void; message(data: Buffer, binary: boolean): void; close(why: string): void }) {
-  let done = false, socket: Socket | undefined;
-  const end = (why: string) => { if (!done) { done = true; socket?.destroy(); on.close(why); } };
-  const req = request({ socketPath: SOCKET, path, headers: { Host: 'rex', Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': randomBytes(16).toString('base64'), 'Sec-WebSocket-Protocol': protocol } });
+/** WebSocket messages on an open socket: only what Rex and the page need (no compression, no fragments in the output). The client side masks. */
+export function wire(socket: Socket, first: Buffer, client: boolean, on: Hear): Line {
+  let done = false, rest = first, parts: Buffer[] = [], kind = 0;
+  const end = (why: string) => { if (!done) { done = true; socket.destroy(); on.close(why); } };
   const frame = (op: number, data: Buffer) => {
-    if (done || !socket) return;
-    const n = data.length, head = n < 126 ? Buffer.from([0x80 | op, 0x80 | n]) : n < 65536 ? Buffer.from([0x80 | op, 0xfe, n >> 8, n & 255]) : Buffer.concat([Buffer.from([0x80 | op, 0xff]), (b => (b.writeBigUInt64BE(BigInt(n)), b))(Buffer.alloc(8))]);
+    if (done) return;
+    const n = data.length, bit = client ? 0x80 : 0;
+    const head = n < 126 ? Buffer.from([0x80 | op, bit | n]) : n < 65536 ? Buffer.from([0x80 | op, bit | 126, n >> 8, n & 255]) : Buffer.concat([Buffer.from([0x80 | op, bit | 127]), (b => (b.writeBigUInt64BE(BigInt(n)), b))(Buffer.alloc(8))]);
+    if (!client) return void socket.write(Buffer.concat([head, data]));
     const mask = randomBytes(4), body = Buffer.from(data);
     for (let i = 0; i < n; i++) body[i] ^= mask[i & 3];
     socket.write(Buffer.concat([head, mask, body]));
   };
-  req.on('upgrade', (_, s: Socket, first: Buffer) => {
-    socket = s;
-    let rest = first, parts: Buffer[] = [], kind = 0;
-    const read = () => {
-      for (;;) {
-        if (rest.length < 2) return;
-        let n = rest[1] & 127, at = 2;
-        if (n === 126) { if (rest.length < 4) return; n = rest.readUInt16BE(2); at = 4; }
-        else if (n === 127) { if (rest.length < 10) return; n = Number(rest.readBigUInt64BE(2)); at = 10; }
-        if (rest.length < at + n) return;
-        const fin = rest[0] & 128, op = rest[0] & 15, data = rest.subarray(at, at + n);
-        rest = rest.subarray(at + n);
-        if (op === 8) return end('closed by Rex');
-        if (op === 9) { frame(10, Buffer.from(data)); continue; }
-        if (op === 10) continue;
-        if (op) kind = op;
-        parts.push(data);
-        if (fin) { const whole = parts.length > 1 ? Buffer.concat(parts) : parts[0]; parts = []; on.message(whole, kind === 2); }
-      }
-    };
-    s.on('data', d => { rest = rest.length ? Buffer.concat([rest, d]) : d; read(); });
-    s.on('error', e => end(e.message));
-    s.on('close', () => end('closed'));
-    on.open({ send: d => (typeof d === 'string' ? frame(1, Buffer.from(d)) : frame(2, d)), close: () => { frame(8, Buffer.from([3, 232])); end('closed here'); } });
-    read();
-  });
+  const read = () => {
+    while (!done && rest.length >= 2) {
+      let n = rest[1] & 127, at = 2;
+      const masked = (rest[1] & 128) !== 0;
+      if (n === 126) { if (rest.length < 4) return; n = rest.readUInt16BE(2); at = 4; }
+      else if (n === 127) { if (rest.length < 10) return; n = Number(rest.readBigUInt64BE(2)); at = 10; }
+      if (masked === client || n > 100_000_000) return end('wrong message');
+      const key = masked ? rest.subarray(at, at + 4) : undefined;
+      if (masked) at += 4;
+      if (rest.length < at + n) return;
+      const fin = rest[0] & 128, op = rest[0] & 15, data = Buffer.from(rest.subarray(at, at + n));
+      if (key) for (let i = 0; i < n; i++) data[i] ^= key[i & 3];
+      rest = rest.subarray(at + n);
+      if (op === 8) return end('closed by the other side');
+      if (op === 9) { frame(10, data); continue; }
+      if (op === 10) continue;
+      if (op) kind = op;
+      parts.push(data);
+      if (fin) { const whole = parts.length > 1 ? Buffer.concat(parts) : parts[0]; parts = []; on.message(whole, kind === 2); }
+    }
+  };
+  socket.on('data', d => { rest = rest.length ? Buffer.concat([rest, d]) : d; read(); });
+  socket.on('error', e => end(e.message));
+  socket.on('close', () => end('closed'));
+  queueMicrotask(read);
+  return { send: d => (typeof d === 'string' ? frame(1, Buffer.from(d)) : frame(2, d)), close: () => { frame(8, Buffer.from([3, 232])); end('closed here'); } };
+}
+
+/** Open a WebSocket to Rex on its Unix socket. */
+export function connect(path: string, protocol: string, on: Hear & { open(line: Line): void }) {
+  let line: Line | undefined, done = false;
+  const end = (why: string) => { if (!done) { done = true; on.close(why); } };
+  const req = request({ socketPath: SOCKET, path, headers: { Host: 'rex', Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': randomBytes(16).toString('base64'), 'Sec-WebSocket-Protocol': protocol } });
+  req.on('upgrade', (_, s: Socket, first: Buffer) => { line = wire(s, first, true, { message: on.message, close: end }); if (done) line.close(); else on.open(line); });
   req.on('response', r => { r.resume(); end(`Rex answered ${r.statusCode}`); });
   req.on('error', e => end(e.message));
   req.end();
-  return { close: () => end('closed here') };
+  return { close: () => { if (line) line.close(); else { req.destroy(); end('closed here'); } } };
 }
 
 const TAIL = 300_000; // characters of old output that a terminal shows at the start

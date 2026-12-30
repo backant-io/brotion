@@ -60,7 +60,7 @@ class Window_ {
     veil.onclick = () => this.take();
     this.box.append(this.head, this.body, veil);
     this.term.loadAddon(this.fitter);
-    this.term.loadAddon(new WebLinksAddon((e, url) => { if (e.metaKey) window.open(url); }));
+    this.term.loadAddon(new WebLinksAddon((e, url) => { if (e.metaKey) window.open(url, '_blank', 'noopener'); }));
     this.keys();
     this.name();
   }
@@ -81,7 +81,7 @@ class Window_ {
     this.term.onBinary(write);
     this.term.attachCustomKeyEventHandler(e => {
       if (e.key === 'Enter' && e.shiftKey && !e.metaKey && !e.ctrlKey) { if (e.type === 'keydown') write(this.kitty ? '\x1b[13;2u' : '\x1b\r'); return false; }
-      if (e.metaKey && (e.key === 'Enter' || /^[1-9]$/.test(e.key))) return false; // shortcuts of this window
+      if ((e.metaKey && e.key === 'Enter') || ((e.metaKey || e.ctrlKey) && /^[1-9]$/.test(e.key))) return false; // shortcuts of this window
       if (e.metaKey && e.key === 'Backspace') { if (e.type === 'keydown') write('\x15'); return false; }
       if (e.metaKey && e.key === 'k') return false;
       return true;
@@ -229,7 +229,7 @@ function drawBoards() {
   nav.replaceChildren(...boards.map((b, i) => {
     const tab = el('button', i === active ? 'on' : '', b.name);
     tab.setAttribute('aria-current', String(i === active));
-    tab.title = i === active ? 'Double click to change the name' : `Command ${i + 1}`;
+    tab.title = i === active ? 'Double click to change the name' : `${document.body.classList.contains('web') ? 'Control' : 'Command'} ${i + 1}`;
     tab.onclick = () => i !== active && go(i);
     tab.ondblclick = () => {
       const f = Object.assign(el('input') as HTMLInputElement, { value: b.name, maxLength: 40 });
@@ -281,9 +281,10 @@ $('tidy').onclick = tidy;
 $('new').onclick = ask;
 $('no').onclick = () => $<HTMLDialogElement>('ask').close();
 addEventListener('keydown', e => {
-  if (!e.metaKey) return;
+  // A browser keeps Command 1 for its own tabs, so Control 1 works too
+  if (!e.metaKey && !e.ctrlKey) return;
   if (/^[1-9]$/.test(e.key) && boards[Number(e.key) - 1]) { e.preventDefault(); go(Number(e.key) - 1); }
-  if (e.key === 'Enter') { e.preventDefault(); [...shown.values()].find(w => w.box.contains(document.activeElement))?.full(); }
+  if (e.metaKey && e.key === 'Enter') { e.preventDefault(); [...shown.values()].find(w => w.box.contains(document.activeElement))?.full(); }
 }, true);
 rex.on('data', (id: string, d: Uint8Array) => shown.get(id)?.data(d));
 rex.on('size', (id: string, c: number, r: number, mine: boolean) => shown.get(id)?.sized(c, r, mine));

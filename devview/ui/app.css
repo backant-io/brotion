@@ -76,3 +76,10 @@ dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 
 .bad { margin: 0; color: #ff9a80; } .bad:empty { display: none; }
 @media (max-width: 700px) { body { grid-template-columns: minmax(0, 1fr); } aside { display: none; } .tile.full { left: 7px; } }
 @media (prefers-reduced-motion: reduce) { .dot { animation: none !important; } }
+
+.web header { padding-left: 14px; }
+body.plain { display: grid; grid-template: none; place-items: center; text-align: center; }
+.plain main { max-width: 46ch; padding: 24px; overflow: visible; }
+.plain h1 { font: 600 34px/1.15 'EB Garamond', serif; margin: 0 0 12px; }
+.plain p { font-size: 16px; color: var(--soft); margin: 0; }
+.plain code { display: inline-block; margin-top: 12px; padding: 8px 14px; border-radius: 7px; background: var(--raised); color: var(--ink); font: 14px/1.4 'SF Mono', Menlo, monospace; -webkit-user-select: all; user-select: all; }

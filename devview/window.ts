@@ -6,8 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, ipcMain } from 'electron';
 
 import { resourcesPath } from '../../shared/utils';
-import { desk } from './desk';
-import { rexIsHere } from './rex';
+import { desk } from './desk.ts';
+import { rexIsHere } from './rex.ts';
 
 export { rexIsHere };
 const page = join(resourcesPath, 'dev-view/index.html'), address = pathToFileURL(page).href;

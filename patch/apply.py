@@ -315,6 +315,14 @@ def developer_view():
     edit(app + 'src/main/application-menu/create.ts',
          ("import { logger, revealLogFile } from '../logger';", "import { openDevView, rexIsHere } from '../dev-view/window';\nimport { logger, revealLogFile } from '../logger';"),
          ("        {\n          role: 'windowMenu',\n        },\n", "        {\n          role: 'windowMenu',\n        },\n        {\n          label: 'Developer view',\n          accelerator: 'CommandOrControl+Shift+D',\n          visible: rexIsHere(),\n          click: () => { openDevView().catch(console.error); },\n        },\n"))
+    # In a browser: the local service (devview/serve.ts) opens this address after it has paired the browser. The link in the sidebar needs the mark
+    edit('packages/frontend/apps/web/src/index.tsx', ("import { App } from './app';\n", """import { App } from './app';
+
+if (location.hash === '#developer-view') {
+  localStorage.setItem('brotion-dev', '1');
+  history.replaceState(null, '', '/');
+}
+"""))
     edit(app + 'src/main/ui/handlers.ts',
          ("import { logger } from '../logger';", "import { openDevView, rexIsHere } from '../dev-view/window';\nimport { logger } from '../logger';"),
          ('export const uiHandlers = {\n', 'export const uiHandlers = {\n  // The page of the board can only open the window. It gets nothing from it\n  hasDevView: async () => rexIsHere(),\n  openDevView: async () => openDevView(),\n'))
