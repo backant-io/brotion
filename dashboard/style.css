@@ -285,7 +285,7 @@ brand-dashboard { display: block; }
 .bd-changing .bd-dropat { outline: 2px solid var(--bd-ink); }
 
 [data-theme='dark'] .bd { --bd-late: #ff9a80; --bd-line-goal: #8f8c83; }
-[data-theme='dark'] .bd-hero { --tint: color-mix(in srgb, var(--strong) 62%, #19191b); --dot: color-mix(in srgb, var(--mid) 42%, var(--strong)); color: #f6f5f1; --deep: #f6f5f1; }
+[data-theme='dark'] .bd-hero { --tint: color-mix(in srgb, var(--strong) 62%, #19191b); --dot: color-mix(in srgb, var(--mid) 16%, var(--strong)); color: #f6f5f1; --deep: #f6f5f1; }
 [data-theme='dark'] :is(.bd-doors article, .bd-decide article, .bd-gallery button, .bd-item, .bd-team li button, .bd-timeline button, .bd-text[class*=' bd-']) { --p: color-mix(in srgb, var(--strong) 55%, #19191b); background: var(--p) !important; color: #f6f5f1 !important; --deep: #f6f5f1; }
 [data-theme='dark'] .bd-outside { background: none !important; }
 [data-theme='dark'] .bd-plain { --strong: #4a4842; }

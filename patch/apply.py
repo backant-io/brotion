@@ -191,6 +191,11 @@ def behaviour(server):
 
     edit(core + 'desktop/pages/workspace/layouts/workspace-layout.tsx', ("import { AIIsland } from '@affine/core/desktop/components/ai-island';\n", ''), ('      <AIIsland />\n', ''))
 
+    # A phone gets the desktop page (the mobile page is only for test releases of AFFiNE): start without the sidebar
+    edit(core + 'modules/app-sidebar/entities/app-sidebar.ts',
+         ('.pipe(map(value => value ?? true)),', '.pipe(map(value => value ?? window.innerWidth > 760)),'),
+         ('this.appSidebarState.get<boolean>(APP_SIDEBAR_STATE.OPEN) ?? true\n', 'this.appSidebarState.get<boolean>(APP_SIDEBAR_STATE.OPEN) ?? window.innerWidth > 760\n'))
+
     # Own link scheme, so that this app and AFFiNE can be on the same computer
     scheme = CFG['scheme']
     edit(core + 'utils/channel.ts', ("  'affine',\n", f"  '{scheme}',\n"), ("  affine: 'stable'", f"  {scheme}: 'stable'"),
