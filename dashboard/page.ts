@@ -11,7 +11,7 @@ const FONTS = [
 let fonts: Promise<{ family: string; weight: string; style: string; data: ArrayBuffer }[]> | undefined;
 const loadFonts = () => (fonts ??= Promise.all(FONTS.map(async ({ url, ...f }) => ({ ...f, data: await (await fetch(url)).arrayBuffer() }))).catch(() => { fonts = undefined; return []; }));
 
-const POLICY = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'";
+const POLICY = "default-src 'none'; frame-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'";
 
 // Names and values are the same as in style.css and brand/theme.css
 const BASE = `
@@ -94,10 +94,10 @@ button:hover { border-color: var(--ink); }
 `;
 
 const BOOT = `(() => {
-  const root = document.documentElement, say = m => parent.postMessage({ brandPage: m }, '*');
+  const root = document.documentElement, board = parent.parent, say = m => board.postMessage({ brandPage: m }, '*');
   const size = () => say({ height: Math.ceil(root.getBoundingClientRect().height) });
   addEventListener('message', async e => {
-    if (e.source !== parent) return;
+    if (e.source !== board) return;
     if (e.data.theme) root.dataset.theme = e.data.theme;
     if (!e.data.fonts) return;
     await Promise.all(e.data.fonts.map(f => new FontFace(f.family, f.data, { weight: f.weight, style: f.style }).load().then(x => document.fonts.add(x), () => {})));
@@ -116,6 +116,11 @@ const BOOT = `(() => {
 export const frameHtml = (html: string, theme: string) =>
   `<!doctype html><html lang="en" data-theme="${theme === 'dark' ? 'dark' : 'light'}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta name="viewport" content="width=device-width"><style>${BASE}</style><script>${BOOT}</script></head><body>${html}</body></html>`;
 
+/** A frame around the frame: a page can always go to another address, and only the policy of the frame around it can stop that. */
+const guard = (page: string) =>
+  `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><style>html, body, iframe { display: block; margin: 0; width: 100%; height: 100%; border: 0; overflow: hidden; }</style><iframe title="Page" sandbox="allow-scripts" srcdoc="${page.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"></iframe>`;
+const inside = (f: HTMLIFrameElement) => f.contentWindow?.[0];
+
 export type PageHost = {
   /** The text now, and a call for each change. Gives the function that stops it. */
   watch: (run: () => void) => () => void;
@@ -128,6 +133,7 @@ export class BrandPage extends HTMLElement {
   private frames: HTMLIFrameElement[] = []; // the last one is the newest. An old one stays until the new one is ready
   private ends: (() => void)[] = [];
   private timer?: ReturnType<typeof setTimeout>;
+  private opened = 0;
 
   private get theme() { return (this.closest('[data-theme]') ?? document.documentElement).getAttribute('data-theme') ?? 'light'; }
 
@@ -136,7 +142,7 @@ export class BrandPage extends HTMLElement {
     if (!host || this.ends.length) return;
     this.contentEditable = 'false';
     window.addEventListener('message', this.hear);
-    const look = new MutationObserver(() => this.frames.forEach(f => f.contentWindow?.postMessage({ theme: this.theme }, '*')));
+    const look = new MutationObserver(() => this.frames.forEach(f => inside(f)?.postMessage({ theme: this.theme }, '*')));
     look.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'], subtree: false });
     const stop = host.watch(() => { clearTimeout(this.timer); this.timer = setTimeout(() => this.draw(), 120); });
     this.ends = [stop, () => look.disconnect(), () => window.removeEventListener('message', this.hear), () => clearTimeout(this.timer)];
@@ -153,7 +159,7 @@ export class BrandPage extends HTMLElement {
     this.toggleAttribute('titled', /<h1[\s>]/i.test(html));
     f.title = 'Page';
     f.sandbox.add('allow-scripts');
-    f.srcdoc = frameHtml(html, this.theme);
+    f.srcdoc = guard(frameHtml(html, this.theme));
     f.className = 'wait';
     // Only the newest two: the one that people see, and the one that comes
     if (this.frames.length > 1) this.frames.pop()?.remove();
@@ -162,15 +168,19 @@ export class BrandPage extends HTMLElement {
   }
 
   private readonly hear = (e: MessageEvent) => {
-    const f = this.frames.find(x => x.contentWindow === e.source), m = e.data?.brandPage;
+    const f = this.frames.find(x => inside(x) === e.source), m = e.data?.brandPage;
     if (!f || !m) return;
-    if (m.loaded) loadFonts().then(list => f.contentWindow?.postMessage({ theme: this.theme, fonts: list }, '*'), console.error);
+    if (m.loaded) loadFonts().then(list => inside(f)?.postMessage({ theme: this.theme, fonts: list }, '*'), console.error);
     if (typeof m.height === 'number') f.style.height = `${Math.min(Math.max(m.height, 40), 40000)}px`;
     if (m.ready) {
       f.className = '';
       this.frames.splice(0, this.frames.indexOf(f)).forEach(x => x.remove());
     }
-    if (typeof m.open === 'string') this.host?.open(m.open);
+    // Only a real click of the person opens a link, one link for each click, and only from the page that is visible
+    if (typeof m.open === 'string' && !f.className && navigator.userActivation?.isActive && Date.now() - this.opened > 700) {
+      this.opened = Date.now();
+      this.host?.open(m.open);
+    }
     if (typeof m.to === 'number') {
       const mark = Object.assign(document.createElement('i'), { style: `position:absolute;top:${m.to - 16}px` });
       this.append(mark);
