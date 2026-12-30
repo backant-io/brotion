@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Make every icon file from brand.json and the fonts. Needs Pillow and fontTools; the .icns file needs macOS."""
-import json, pathlib, shutil, subprocess, tempfile
+"""Make every icon file from brand.json and the fonts. Needs Pillow and fontTools; the .icns file needs macOS.
+
+    python3 brand/make.py              icons
+    python3 brand/make.py --wordmark   also write wordmark.svg from the company name. It replaces the file.
+"""
+import json, pathlib, shutil, subprocess, sys, tempfile
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 from PIL import Image, ImageDraw, ImageFont
@@ -51,6 +56,22 @@ def mark_svg():
     return {'d': pen.getCommands(), 'transform': f'matrix({k:.5f} 0 0 {-k:.5f} {tx:.3f} {ty:.3f})'}
 
 
+def wordmark():
+    """The company name as one path, for people who have no logo yet."""
+    f = instantiateVariableFont(TTFont(HERE / CFG['icon']['font']), {'wght': CFG['icon']['weight']})
+    gs, cmap, x, d = f.getGlyphSet(), f.getBestCmap(), 0, []
+    for c in CFG['company']:
+        pen = SVGPathPen(gs, lambda v: f'{v:g}')
+        gs[cmap[ord(c)]].draw(TransformPen(pen, (1, 0, 0, 1, x, 0)))
+        d.append(pen.getCommands())
+        x += gs[cmap[ord(c)]].width
+    up, down = f['hhea'].ascent, -f['hhea'].descent
+    name = CFG['company'].replace('&', '&amp;').replace('"', '&quot;')
+    (HERE / 'wordmark.svg').write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {x:g} {up + down:g}" role="img" aria-label="{name}">'
+        f'<path fill="currentColor" transform="matrix(1 0 0 -1 0 {up:g})" d="{"".join(d)}"/></svg>\n')
+
+
 def main():
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir()
@@ -87,3 +108,5 @@ def main():
 
 if __name__ == '__main__':
     main()
+    if '--wordmark' in sys.argv:
+        wordmark()

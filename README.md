@@ -38,7 +38,9 @@ The plugin starts [affine-mcp-server](https://github.com/DAWNCR0W/affine-mcp-ser
 
 ## Make your own version
 
-1. Change `brand/brand.json`, `brand/wordmark.svg` and `brand/theme.css`, then run `python3 brand/make.py` for the icons (needs Pillow and fontTools).
+Start with the branch [`template`](https://github.com/backant-io/brotion/tree/template). It has a neutral brand. The main branch has the brand of Hegler & Köhler, which you may not use.
+
+1. Change `brand/brand.json` and `brand/theme.css`. Then run `python3 brand/make.py --wordmark` (needs Pillow and fontTools). It makes the icons, and a word mark from your company name. Do you have a logo? Put it into `brand/wordmark.svg` as one path and run `make.py` without `--wordmark`.
 2. Build on Linux with Node.js 22, git and Python (fontTools, brotli):
 
    ```bash

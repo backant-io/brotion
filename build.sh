@@ -28,7 +28,7 @@ yarn affine @affine/web build & a=$!; yarn affine @affine/electron-renderer buil
 yarn affine @affine/admin build & a=$!; yarn affine @affine/mobile build & b=$!; wait $a; wait $b
 yarn affine @affine/electron build
 
-mkdir -p "$OUT"; rm -rf "${OUT:?}/static" "${OUT:?}/Brotion.app"
+mkdir -p "$OUT"; rm -rf "${OUT:?}/static" "${OUT:?}"/*.app
 cd packages/frontend
 cp -r apps/web/dist "$OUT/static"; cp -r admin/dist "$OUT/static/admin"; cp -r apps/mobile/dist "$OUT/static/mobile"
 find "$OUT/static" -name '*.map' -delete
