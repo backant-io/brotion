@@ -72,6 +72,15 @@ def wordmark():
         f'<path fill="currentColor" transform="matrix(1 0 0 -1 0 {up:g})" d="{"".join(d)}"/></svg>\n')
 
 
+def word_png():
+    """The company name for emails, for people who have no logo yet. With a logo: put your own picture, 420 wide, into out/word.png."""
+    f = font(60)
+    l, t, r, b = f.getbbox(CFG['company'])
+    im = Image.new('RGBA', (r - l, b - t), (0, 0, 0, 0))
+    ImageDraw.Draw(im).text((-l, -t), CFG['company'], font=f, fill=BG)
+    im.resize((420, round(420 * im.height / im.width)), Image.LANCZOS).save(OUT / 'word.png')
+
+
 def main():
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir()
@@ -110,3 +119,4 @@ if __name__ == '__main__':
     main()
     if '--wordmark' in sys.argv:
         wordmark()
+        word_png()

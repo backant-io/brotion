@@ -20,6 +20,20 @@ services:
       postgres: { condition: service_healthy }
       migration: { condition: service_completed_successfully }
     restart: unless-stopped
+  # Our name and design on the messages and on the head of the pages (deploy/face). The server image stays unchanged
+  face:
+    image: node:24-alpine
+    container_name: brotion_face
+    user: node
+    working_dir: /face
+    command: ['node', 'face.mjs']
+    volumes: ['./face:/face:ro']
+    environment:
+      - SERVER=https://board.example.com   # your public address
+      - MAIL_HOST=smtp.example.com         # your mail server; the login is in config.json
+      - MAIL_PORT=587
+    ports: ['127.0.0.1:3011:3011']
+    restart: unless-stopped
   migration:
     <<: *app
     container_name: brotion_migration

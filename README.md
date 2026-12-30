@@ -11,6 +11,7 @@ Brotion is a variation of [AFFiNE](https://github.com/toeverything/AFFiNE) Commu
 | `brand` | Name, colours, fonts, word mark and app icon. Change these files for your own brand |
 | `patch/apply.py` | Puts the brand into an AFFiNE checkout |
 | `build.sh`, `mac-sign.sh` | Build the web files and the Mac app |
+| `relay` | Access for AI co-workers: the command `board` without a password on their side |
 | `deploy` | Server setup with Docker, Cloudflare Tunnel and a backup each night |
 
 ## Dashboards
@@ -58,6 +59,21 @@ Then type `/plugin configure brotion@brotion` in Claude Code and enter the passw
 
 The plugin starts [affine-mcp-server](https://github.com/DAWNCR0W/affine-mcp-server) 3.21.0 (MIT) on your computer. Claude can attach files only from the upload folder, so make a new folder for it. Tools that delete for ever or publish a page on the internet are off. You can turn them on in `plugins/brotion/.claude-plugin/plugin.json`.
 
+## AI co-workers
+
+An AI employee gets its own account on the board and works with the command `board`. `relay/install.sh` installs it on the machine of the AI:
+
+- The relay runs as its own user and holds the sign-in. The AI cannot read the password.
+- It offers only safe tools: read, search, comment, new pages, tasks. No delete, no publish, no files.
+- `edit` in the config names the pages that the AI can change. It can also change its own pages.
+- Close a page for the AI on the board itself: Share, "Members in workspace", "No access". The name of a closed page stays visible.
+
+```bash
+echo '{"server": "https://board.example.com", "email": "ai@example.com", "password": "...", "workspace": "WORKSPACE_ID", "edit": ["DOC_ID"]}' | sudo ./relay/install.sh employee
+```
+
+Then give `relay/skill/SKILL.md` to the AI. With it the AI also makes overview pages and projects in your design, without seeing them.
+
 ## Make your own version
 
 This branch has a neutral brand, so you can use it directly.
@@ -86,6 +102,10 @@ docker compose up -d
 ```
 
 Open `/admin` on the server **before** you make the address public: the first visitor makes the administrator account. Sign-up is off in `config.example.json`, so the administrator adds the other people.
+
+For email (invitations, new passwords), add `mailer` to `config/config.json` with `SMTP.host`, `SMTP.port`, `SMTP.username`, `SMTP.password` and `SMTP.sender`. Without it, "Invite members" shows success but sends nothing.
+
+`deploy/face` puts your brand on what the server sends out: the emails, the name of the tab and the preview of a link in a chat. It stands in front of the official server image, which stays unchanged, because the server code has a different license. Copy `deploy/face`, `brand/brand.json` and `brand/out/word.png` to `/srv/brotion/face`, run `npm ci --omit=dev` there, set `SMTP.host` to `face` and `SMTP.port` to `2525`, and send the path `/workspace/` to port 3011. Test it with `node --test deploy/face/face.test.mjs`.
 
 `deploy/web.sh` puts new web files on a running server. `deploy/brotion-tunnel.service` runs a Cloudflare Tunnel, so no port of the server is open. `deploy/backup.sh` saves the database, the files and the key.
 
