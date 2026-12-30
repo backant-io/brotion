@@ -18,7 +18,10 @@ export function refuse(tool, args, edit, own) {
   if (!TOOLS.includes(tool)) return `There is no tool "${tool}". Run: board tools`;
   if (args === null || typeof args !== 'object' || Array.isArray(args)) return 'The arguments must be one JSON object.';
   if ('workspaceId' in args) return 'Leave workspaceId out: you have one workspace.';
-  if (EDIT.includes(tool) && !edit.includes(args.docId) && !own.includes(args.docId)) return 'You can read this page and comment on it, but not change it. Write a comment with create_comment, or make your own page.';
+  // affine-mcp-server 3.21.0 changes only the pages in these two arguments. Look again when you change its version
+  const pages = [args.docId, args.parentDocId].filter(p => p !== undefined);
+  if (EDIT.includes(tool) && !args.docId) return 'The argument docId is missing.';
+  if ([...NEW, ...EDIT].includes(tool) && pages.some(p => !edit.includes(p) && !own.includes(p))) return 'You can read this page and comment on it, but not change it. Write a comment with create_comment, or make your own page. To put a new page into a folder, use folderId.';
 }
 
 async function main() {
