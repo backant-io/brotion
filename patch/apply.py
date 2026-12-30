@@ -206,6 +206,14 @@ def behaviour(server):
     edit('packages/frontend/apps/electron/src/main/updater/electron-updater.ts',
          ("const disabled = buildType === 'internal' || isDev;", "const disabled = Boolean(buildType) || isDev; // brand: off"))
 
+    # AFFiNE 0.27.5 crashes when it closes a tab, changes the workspace or quits (Segmentation fault in MessagePort::Close):
+    # it closes two ports that it has already sent to other processes. They close by themselves when a page ends
+    edit('packages/frontend/apps/electron/src/main/helper-process.ts',
+         (re.compile(r"    return \(\) => \{\n      try \{\n        helperPort\.close\(\);\n        rendererPort\.close\(\);.*?\n    \};\n", re.S), '    return () => {};\n'))
+
+    # No button to the news of AFFiNE
+    edit(core + 'components/root-app-sidebar/updater-button.tsx', ('changelogUnread={appUpdater.changelogUnread}', 'changelogUnread={false}'))
+
     # Links
     url = '/download/' + NAME + '-arm64.dmg'
     edit('tools/utils/src/build-config.ts',

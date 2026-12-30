@@ -95,7 +95,8 @@ function Dots() {
           const x = i * p + (j % 2 ? p / 2 : 0);
           if (y < edge - 4) {
             const v = Math.sin((x + y * 1.7) / 190) * 0.6 + Math.sin((x * 0.6 - y * 2.1) / 150 + 2) * 0.4;
-            const r = 0.55 + Math.max(0, v) ** 1.6 * 3.3;
+            const calm = Math.max(0, Math.min(1, (x / w - 0.45) * 2.2)) * Math.max(0, 1 - y / (edge * 0.62)); // strong only at the top right, away from the text
+            const r = 0.5 + Math.max(0, v) ** 1.6 * (1 + 2.6 * calm);
             g.fillStyle = dot; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
           } else {
             const t = 1 - (y - edge + 4) / (70 + Math.sin(x / 130) * 16);
