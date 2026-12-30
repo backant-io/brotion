@@ -74,12 +74,14 @@ security add-generic-password -U -s brotion-live -a posthog -w
 
 ## Developer view
 
-For people who use the terminal app Rex on a Mac. It shows which session of Claude Code works and which one waits for you, and draws the terminals that you choose on boards. The terminals never go over the server of the board.
+For people who use the terminal app Rex on a Mac. It shows which session of Claude Code works and which one waits for you, and draws the terminals that you choose on boards. On a phone: the list, one terminal, a message field and the special keys.
 
-- **Mac app:** Command Shift D, or "Developer view" in the sidebar.
-- **Browser on the same Mac:** run `devview/install-web.sh` one time. A small service then shows the same view at `http://brotion.localhost:8791`, and the sidebar of the board gets the link in this browser.
+- **Mac app:** Command Shift D, or "Developer view" in the sidebar. The terminals stay on this Mac.
+- **Each browser and the phone app:** the same link in the sidebar of the board. The way is: browser, server of the board (`devview/line.ts` in `deploy/line`), Tailscale, Rex on the Mac. Only accounts in `line/config.json` see the link.
 
-A terminal is full access to the computer, so a page of the board can open the view, but it cannot read or type there. The service listens only on the Mac itself, answers only its own page, and only in a browser that you paired with a one-time code from this Mac (`~/.brotion-dev/open.sh`).
+A terminal is full access to a computer, so the server is strict. It needs the sign-in to the board and, on a new device, a code from the email of the account. The page has an origin of its own, so a page of the board cannot read or type there. The line ends when the sign-in ends or when you remove the device. Still: who controls your server can reach the Mac. Give the server its own small machine.
+
+Setup: turn on Tailscale in Rex (`rex server tailscale on`), start the services `tail` and `line` of `deploy/compose.yml`, run `docker exec brotion_tail tailscale up --shields-up` and sign in with the same Tailscale account as Rex, and copy `devview/dist`, `deploy/line` and your `config.json` to `/srv/brotion/line`.
 
 ## AI co-workers
 

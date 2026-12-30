@@ -32,7 +32,29 @@ services:
       - SERVER=https://board.example.com   # your public address
       - MAIL_HOST=smtp.example.com         # your mail server; the login is in config.json
       - MAIL_PORT=587
+      # - LINE=tail:3012                  # only with the developer view (tail and line below)
     ports: ['127.0.0.1:3011:3011']
+    restart: unless-stopped
+  # Developer view (devview): docker compose --profile terminals up -d
+  # "tail" is the private network to the Mac. No port, no way in. Its proxy listens only inside this container, and only "line" shares it
+  tail:
+    profiles: [terminals]
+    image: tailscale/tailscale:v1.104.7
+    container_name: brotion_tail
+    hostname: brotion-server
+    entrypoint: ['tailscaled', '--tun=userspace-networking', '--socks5-server=127.0.0.1:1055', '--statedir=/state', '--socket=/var/run/tailscale/tailscaled.sock']
+    volumes: ['./data/tail:/state']
+    restart: unless-stopped
+  line:
+    profiles: [terminals]
+    image: node:24-alpine
+    container_name: brotion_line
+    user: node
+    working_dir: /line
+    command: ['node', 'line.mjs']
+    network_mode: service:tail
+    volumes: ['./line:/line:ro', './data/line:/state']
+    depends_on: [tail]
     restart: unless-stopped
   migration:
     <<: *app

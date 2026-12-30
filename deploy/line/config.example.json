@@ -1,0 +1,7 @@
+{
+  "server": "https://board.example.com",
+  "app": "http://app:3010",
+  "proxy": "127.0.0.1:1055",
+  "smtp": { "host": "face", "port": 2525, "user": "SMTP_USER", "pass": "SMTP_PASSWORD", "from": "SENDER" },
+  "members": { "ACCOUNT_ID_ON_THE_BOARD": { "host": "NAME-OF-THE-MAC-rex.TAILNET.ts.net" } }
+}

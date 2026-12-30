@@ -2,7 +2,7 @@
 // Needs only Node. window.ts (Mac app) and test.mjs use it.
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { request } from 'node:http';
+import { request, type RequestOptions } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Socket } from 'node:net';
@@ -20,8 +20,8 @@ export type Line = { send(data: string | Buffer): void; close(): void };
 type Hear = { message(data: Buffer, binary: boolean): void; close(why: string): void };
 
 /** WebSocket messages on an open socket: only what Rex and the page need (no compression, no fragments in the output). The client side masks. */
-export function wire(socket: Socket, first: Buffer, client: boolean, on: Hear): Line {
-  let done = false, rest = first, parts: Buffer[] = [], kind = 0;
+export function wire(socket: Socket, first: Buffer, client: boolean, on: Hear, most = () => 100_000_000): Line {
+  let done = false, rest = first, parts: Buffer[] = [], kind = 0, held = 0;
   const end = (why: string) => { if (!done) { done = true; socket.destroy(); on.close(why); } };
   const frame = (op: number, data: Buffer) => {
     if (done) return;
@@ -38,7 +38,7 @@ export function wire(socket: Socket, first: Buffer, client: boolean, on: Hear): 
       const masked = (rest[1] & 128) !== 0;
       if (n === 126) { if (rest.length < 4) return; n = rest.readUInt16BE(2); at = 4; }
       else if (n === 127) { if (rest.length < 10) return; n = Number(rest.readBigUInt64BE(2)); at = 10; }
-      if (masked === client || n > 100_000_000) return end('wrong message');
+      if (masked === client || held + n + 64 > most()) return end('wrong message');
       const key = masked ? rest.subarray(at, at + 4) : undefined;
       if (masked) at += 4;
       if (rest.length < at + n) return;
@@ -50,7 +50,8 @@ export function wire(socket: Socket, first: Buffer, client: boolean, on: Hear): 
       if (op === 10) continue;
       if (op) kind = op;
       parts.push(data);
-      if (fin) { const whole = parts.length > 1 ? Buffer.concat(parts) : parts[0]; parts = []; on.message(whole, kind === 2); }
+      held += n + 64; // a small piece needs memory too
+      if (fin) { const whole = parts.length > 1 ? Buffer.concat(parts) : parts[0]; parts = []; held = 0; on.message(whole, kind === 2); }
     }
   };
   socket.on('data', d => { rest = rest.length ? Buffer.concat([rest, d]) : d; read(); });
@@ -60,13 +61,19 @@ export function wire(socket: Socket, first: Buffer, client: boolean, on: Hear): 
   return { send: d => (typeof d === 'string' ? frame(1, Buffer.from(d)) : frame(2, d)), close: () => { frame(8, Buffer.from([3, 232])); end('closed here'); } };
 }
 
-/** Open a WebSocket to Rex on its Unix socket. */
-export function connect(path: string, protocol: string, on: Hear & { open(line: Line): void }) {
+/** How to reach Rex: its Unix socket on this Mac, or (line.ts) the private network. */
+export type Way = Pick<RequestOptions, 'socketPath' | 'createConnection'> & { host: string };
+export const LOCAL: Way = { socketPath: SOCKET, host: 'rex' };
+
+/** Open a WebSocket to Rex. */
+export function connect(way: Way, path: string, protocol: string, on: Hear & { open(line: Line): void }) {
   let line: Line | undefined, done = false;
   const end = (why: string) => { if (!done) { done = true; on.close(why); } };
-  const req = request({ socketPath: SOCKET, path, headers: { Host: 'rex', Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': randomBytes(16).toString('base64'), 'Sec-WebSocket-Protocol': protocol } });
+  const { host, ...how } = way;
+  const req = request({ ...how, path, timeout: 15_000, headers: { Host: host, Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': randomBytes(16).toString('base64'), 'Sec-WebSocket-Protocol': protocol } });
   req.on('upgrade', (_, s: Socket, first: Buffer) => { line = wire(s, first, true, { message: on.message, close: end }); if (done) line.close(); else on.open(line); });
   req.on('response', r => { r.resume(); end(`Rex answered ${r.statusCode}`); });
+  req.on('timeout', () => req.destroy(new Error('no answer')));
   req.on('error', e => end(e.message));
   req.end();
   return { close: () => { if (line) line.close(); else { req.destroy(); end('closed here'); } } };
@@ -100,14 +107,16 @@ export class Rex {
   me = '';
 
   private readonly on: On;
+  private readonly way: Way;
 
-  constructor(on: On) {
+  constructor(on: On, way = LOCAL) {
     this.on = on;
+    this.way = way;
     this.start();
   }
 
   private start() {
-    connect('/api/control', 'rex.control.v1', {
+    connect(this.way, '/api/control', 'rex.control.v1', {
       open: line => { this.line = line; line.send(JSON.stringify({ type: 'hello', client: { kind: 'app', platform: 'macos', name: 'Brotion', version: '1.0.0' }, api_revision: 31 })); },
       message: d => this.hear(JSON.parse(d.toString())),
       close: why => {
@@ -224,7 +233,7 @@ export class Rex {
     const { ticket } = await this.ask('data.connect', { session_id: t.session, block_id: id, data_ref_id: 'terminal', subprotocol: 'rex.data.terminal.v1' });
     await new Promise<void>((ok, no) => {
       let step = 0;
-      const line = connect('/api/data', 'rex.data.terminal.v1', {
+      const line = connect(this.way, '/api/data', 'rex.data.terminal.v1', {
         open: l => l.send(Buffer.concat([Buffer.from([1]), Buffer.from(ticket, 'base64url')])),
         // 0: the greeting. 1: the picture. Then the output
         message: d => { if (step === 0) { step = 1; if (d.length < 8) no(new Error('Rex refused the stream')); } else if (step === 1) { step = 2; ok(); } else data(d); },
@@ -235,7 +244,16 @@ export class Rex {
   }
   close(id: string) { const s = this.streams.get(id); this.streams.delete(id); s?.close(); }
 
-  write = (id: string, data: string) => this.call(id, 'write', { data });
+  /** Rex works on more requests at the same time, so two of them can change places. One at a time, and what comes meanwhile goes together. */
+  private readonly typed = new Map<string, { text: string; run: Promise<void> }>();
+  write(id: string, data: string): Promise<void> {
+    const old = this.typed.get(id);
+    if (old) { old.text += data; return old.run; }
+    const now = { text: data, run: Promise.resolve() };
+    this.typed.set(id, now);
+    now.run = (async () => { try { while (now.text) { const t = now.text; now.text = ''; await this.call(id, 'write', { data: t }); } } finally { this.typed.delete(id); } })();
+    return now.run;
+  }
 
   /** A new window in Rex. It is there in the Rex app too. */
   async create(folder: string, command: string[] | null, name: string): Promise<string> {

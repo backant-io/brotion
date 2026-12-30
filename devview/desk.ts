@@ -2,19 +2,19 @@
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 
-import { Rex, type Term } from './rex.ts';
+import { LOCAL, Rex, type Term } from './rex.ts';
 
 const text = (v: unknown, max: number) => { if (typeof v !== 'string' || v.length > max) throw new Error('Wrong value'); return v; };
 const count = (v: unknown, max: number) => { if (!Number.isInteger(v) || (v as number) < 1 || (v as number) > max) throw new Error('Wrong value'); return v as number; };
 
-export function desk(file: string, say: (what: string, ...a: unknown[]) => void) {
+export function desk(file: string, say: (what: string, ...a: unknown[]) => void, way = LOCAL) {
   let last: Term[] | undefined, first: ((l: Term[]) => void)[] = [];
   const taken = new Set<string>(), full = new Map<string, Buffer[]>();
   const rex = new Rex({
     list: l => { last = l; first.splice(0).forEach(f => f(l)); say('list', l); },
     gone: why => say('gone', why),
     size: (...a) => say('size', ...a),
-  });
+  }, way);
   const id = (v: unknown) => text(v, 80);
   const calls: Record<string, (...a: unknown[]) => unknown> = {
     list: () => last ?? new Promise<Term[]>((ok, no) => { first.push(ok); setTimeout(() => no(new Error('Rex does not answer. Is the Rex app open?')), 6000); }),
@@ -28,8 +28,9 @@ export function desk(file: string, say: (what: string, ...a: unknown[]) => void)
     fit: (v, c, r) => { taken.add(id(v)); return rex.fit(id(v), count(c, 1000), count(r, 500)); },
     release: v => { taken.delete(id(v)); return rex.release(id(v)); },
     create: (folder, claude, name) => {
-      const path = text(folder, 1000).trim().replace(/^~(?=\/|$)/, homedir());
-      if (!path.startsWith('/') || !existsSync(path) || !statSync(path).isDirectory()) throw new Error('This folder does not exist');
+      const path = way === LOCAL ? text(folder, 1000).trim().replace(/^~(?=\/|$)/, homedir()) : text(folder, 1000).trim();
+      if (!path.startsWith('/')) throw new Error('Write the complete path of the folder. It starts with /');
+      if (way === LOCAL && (!existsSync(path) || !statSync(path).isDirectory())) throw new Error('This folder does not exist');
       return rex.create(path, claude === true ? ['claude'] : null, text(name, 80));
     },
   };

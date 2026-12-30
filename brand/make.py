@@ -91,6 +91,7 @@ def main():
     full = Image.new('RGBA', (S, S), BG)
     letter(full, 560)
     full.resize((180, 180), Image.LANCZOS).save(OUT / 'apple-touch-icon.png')
+    full.convert('RGB').save(OUT / 'phone-icon.png')  # the phone makes the round corners itself
     web.save(OUT / 'icon.ico', sizes=[(n, n) for n in (16, 32, 48, 64, 128, 256)])
     web.save(OUT / 'favicon.ico', sizes=[(16, 16), (32, 32), (48, 48)])
     mac.save(OUT / 'icon.png')
