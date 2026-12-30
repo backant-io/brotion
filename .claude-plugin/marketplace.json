@@ -1,0 +1,12 @@
+{
+  "name": "brotion",
+  "owner": { "name": "Hegler & Köhler" },
+  "description": "Claude plugin for Brotion and AFFiNE boards.",
+  "plugins": [
+    {
+      "name": "brotion",
+      "source": "./plugins/brotion",
+      "description": "Read and change your Brotion or AFFiNE board from Claude, with your own account."
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+/* Brand colours and fonts. This file loads after the AFFiNE theme and only changes its variables. */
+@font-face { font-family: 'Cabin'; font-weight: 400 700; font-stretch: 75% 100%; font-style: normal; font-display: swap; src: url(../fonts/brand/Cabin.woff2) format('woff2'); }
+@font-face { font-family: 'Cabin'; font-weight: 400 700; font-stretch: 75% 100%; font-style: italic; font-display: swap; src: url(../fonts/brand/Cabin-Italic.woff2) format('woff2'); }
+@font-face { font-family: 'EB Garamond'; font-weight: 400 800; font-style: normal; font-display: swap; src: url(../fonts/brand/EBGaramond.woff2) format('woff2'); }
+@font-face { font-family: 'EB Garamond'; font-weight: 400 800; font-style: italic; font-display: swap; src: url(../fonts/brand/EBGaramond-Italic.woff2) format('woff2'); }
+
+:root,
+[data-theme='light'],
+[data-theme='dark'] {
+  --brand-sans: 'Cabin', 'Inter', 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --brand-serif: 'EB Garamond', 'Source Serif 4', Georgia, serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --affine-font-family: var(--brand-sans);
+  --affine-font-sans-family: var(--brand-sans);
+  --affine-font-serif-family: var(--brand-serif);
+}
+
+:root,
+[data-theme='light'] {
+  /* Papier, Papier 2, Linie, Schwarz */
+  --brand-paper: #f6f5f1; --brand-paper-2: #e8e4db; --brand-line: #a9a69d; --brand-ink: #19191b; --brand-raised: #fbfaf7;
+  --brand-soft: #5f5c55; --brand-softer: #726f66; --brand-hair: #19191b1f; --brand-link: #354e81;
+
+  --affine-brand-color: var(--brand-ink);
+  --affine-primary-color: var(--brand-ink);
+  --affine-primary-color-04: #19191b0a;
+  --affine-text-emphasis-color: var(--brand-ink);
+  --affine-active-shadow: 0 0 0 2px #19191b33;
+  --affine-large-button-effect: none;
+  --affine-blue: var(--brand-ink); --affine-blue-700: var(--brand-ink);
+  --affine-link-color: var(--brand-link);
+  --affine-text-primary-color: var(--brand-ink);
+  --affine-text-secondary-color: var(--brand-soft);
+  --affine-text-disable-color: var(--brand-line);
+  --affine-icon-color: var(--brand-soft);
+  --affine-placeholder-color: var(--brand-softer);
+  --affine-border-color: #d9d5cb;
+  --affine-divider-color: #d9d5cb;
+  --affine-background-primary-color: var(--brand-paper);
+  --affine-background-overlay-panel-color: var(--brand-raised);
+  --affine-background-secondary-color: var(--brand-paper-2);
+  --affine-background-tertiary-color: #ded9ce;
+  --affine-background-code-block: #efece5;
+  --affine-hover-color-filled: #efece5;
+  --affine-white: var(--brand-raised);
+
+  --affine-v2-button-primary: var(--brand-ink);
+  --affine-v2-button-secondary: var(--brand-raised);
+  --affine-v2-button-signinbutton-background: var(--brand-raised);
+  --affine-v2-dialog-background-primary: var(--brand-raised);
+  --affine-v2-icon-activated: var(--brand-ink);
+  --affine-v2-icon-primary: var(--brand-soft);
+  --affine-v2-input-background: var(--brand-raised);
+  --affine-v2-input-border-active: var(--brand-ink);
+  --affine-v2-input-border-default: #19191b2b;
+  --affine-v2-layer-white: var(--brand-raised);
+  --affine-v2-layer-background-primary: var(--brand-paper);
+  --affine-v2-layer-background-secondary: var(--brand-paper-2);
+  --affine-v2-layer-background-tertiary: #ded9ce;
+  --affine-v2-layer-background-overlay-panel: var(--brand-raised);
+  --affine-v2-layer-background-mobile-primary: var(--brand-paper-2);
+  --affine-v2-layer-background-mobile-secondary: var(--brand-raised);
+  --affine-v2-loading-foreground: var(--brand-ink);
+  --affine-v2-radio-active-chekced: var(--brand-ink);
+  --affine-v2-segment-button: var(--brand-raised);
+  --affine-v2-tab-divider-indicator: var(--brand-ink);
+  --affine-v2-table-indicator-activated: var(--brand-ink);
+  --affine-v2-toggle-background: var(--brand-ink);
+  --affine-v2-text-primary: var(--brand-ink);
+  --affine-v2-text-secondary: var(--brand-soft);
+  --affine-v2-text-tertiary: var(--brand-softer);
+  --affine-v2-text-placeholder: var(--brand-softer);
+  --affine-v2-text-emphasis: var(--brand-ink);
+  --affine-v2-text-link: var(--brand-link);
+  --affine-v2-edgeless-frame-border-active: var(--brand-ink);
+  --affine-v2-edgeless-group-border-active: var(--brand-ink);
+  --affine-v2-edgeless-group-border-hover: var(--brand-ink);
+
+  /* Database labels: the colours of the eight departments */
+  --affine-tag-blue: #cfdbf0; --affine-v2-chip-label-blue: #cfdbf0;
+  --affine-tag-pink: #f2d0d9; --affine-tag-magenta: #f2d0d9; --affine-tag-red: #f0c9c4;
+  --affine-v2-chip-label-magenta: #f2d0d9; --affine-v2-chip-label-red: #f0c9c4;
+  --affine-tag-orange: #f7d3b3; --affine-v2-chip-label-orange: #f7d3b3;
+  --affine-tag-purple: #dcd4f0; --affine-v2-chip-label-purple: #dcd4f0;
+  --affine-tag-green: #cfe5c8; --affine-v2-chip-label-green: #cfe5c8;
+  --affine-tag-teal: #c5e4de; --affine-v2-chip-label-teal: #c5e4de;
+  --affine-tag-yellow: #ede0ac; --affine-v2-chip-label-yellow: #ede0ac;
+  --affine-tag-gray: #d3dce1; --affine-v2-chip-label-grey: #d3dce1;
+}
+
+[data-theme='dark'] {
+  --brand-paper: #19191b; --brand-paper-2: #232325; --brand-line: #a9a69d; --brand-ink: #f6f5f1; --brand-raised: #29292c;
+  --brand-soft: #bdb9af; --brand-softer: #a9a69d; --brand-link: #8ea8da;
+
+  --affine-brand-color: var(--brand-ink);
+  --affine-primary-color: var(--brand-ink);
+  --affine-text-emphasis-color: var(--brand-ink);
+  --affine-link-color: var(--brand-link);
+  --affine-text-primary-color: var(--brand-ink);
+  --affine-text-secondary-color: var(--brand-soft);
+  --affine-background-primary-color: var(--brand-paper);
+  --affine-background-overlay-panel-color: var(--brand-raised);
+  --affine-background-secondary-color: var(--brand-paper-2);
+
+  --affine-blue: var(--brand-ink); --affine-blue-700: var(--brand-ink);
+
+  /* White text stands on this button, so it stays dark */
+  --affine-v2-button-primary: #5b5953;
+  --affine-v2-toggle-background: #7d7a71;
+  --affine-v2-icon-activated: var(--brand-ink);
+  --affine-v2-input-border-active: var(--brand-ink);
+  --affine-v2-layer-background-primary: var(--brand-paper);
+  --affine-v2-layer-background-secondary: var(--brand-paper-2);
+  --affine-v2-layer-background-overlay-panel: var(--brand-raised);
+  --affine-v2-dialog-background-primary: var(--brand-paper-2);
+  --affine-v2-loading-foreground: var(--brand-ink);
+  --affine-v2-radio-active-chekced: var(--brand-ink);
+  --affine-v2-tab-divider-indicator: var(--brand-ink);
+  --affine-v2-table-indicator-activated: var(--brand-ink);
+  --affine-v2-text-primary: var(--brand-ink);
+  --affine-v2-text-secondary: var(--brand-soft);
+  --affine-v2-text-emphasis: var(--brand-ink);
+  --affine-v2-text-link: var(--brand-link);
+}
+
+/* EB Garamond SemiBold for titles */
+.doc-title-container.doc-title-container,
+affine-paragraph :is(.h1, .h2, .h3, .h4):not(code) {
+  font-family: var(--brand-serif);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.doc-title-container.doc-title-container { font-size: 44px; line-height: 56px; }
+
+body { background: var(--affine-background-primary-color); }
+input, textarea, select, button { font-family: inherit; }
+
+/* Sign-in: the word mark above the form */
+.brand-wordmark { display: block; width: 264px; max-width: 100%; height: auto; margin-bottom: 40px; color: var(--brand-ink); }

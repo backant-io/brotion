@@ -1,0 +1,7 @@
+[Unit]
+Description=Backup of the board
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/brotion/backup.sh

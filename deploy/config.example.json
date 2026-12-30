@@ -1,0 +1,28 @@
+{
+  "$schema": "https://github.com/toeverything/affine/releases/latest/download/config.schema.json",
+  "deployment": {
+    "type": "selfhosted"
+  },
+  "redis": {
+    "host": "redis"
+  },
+  "server": {
+    "name": "Your company",
+    "externalUrl": "https://board.example.com"
+  },
+  "auth": {
+    "allowSignup": false,
+    "newAccountActionDelay": 0,
+    "passwordRequirements": {
+      "min": 12,
+      "max": 32
+    }
+  },
+  "flags": {
+    "allowGuestDemoWorkspace": false
+  },
+  "indexer": {
+    "enabled": true,
+    "provider.type": "embedded"
+  }
+}

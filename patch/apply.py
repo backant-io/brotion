@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Turn a clean AFFiNE checkout into the brand in ../brand.
+
+    python3 patch/apply.py AFFINE_FOLDER --server https://board.example.com
+
+Each edit must find its text. If AFFiNE changes one of these places, the script stops and names the file,
+so an update never goes out half branded. packages/backend is not touched: it has a different license.
+"""
+import argparse, json, pathlib, re, shutil, subprocess, sys
+from fontTools.ttLib import TTFont
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+BRAND = ROOT / 'brand'
+CFG = json.loads((BRAND / 'brand.json').read_text())
+NAME, COMPANY = CFG['name'], CFG['company']
+WORD = re.compile(r'(?<![A-Za-z0-9_])AFFiNE(?![A-Za-z0-9_])')
+
+
+def edit(path, *pairs):
+    p = AF / path
+    s = p.read_text()
+    for old, new in pairs:
+        if isinstance(old, re.Pattern):
+            s, n = old.subn(lambda _m: new, s)
+        else:
+            n = s.count(old)
+            s = s.replace(old, new)
+        if not n:
+            sys.exit(f'STOP: {path} has changed in AFFiNE. Not found:\n{getattr(old, "pattern", old)}')
+    p.write_text(s)
+
+
+def put(src, dst):
+    if not (AF / dst).exists():
+        sys.exit(f'STOP: {dst} does not exist in this AFFiNE version')
+    shutil.copyfile(src, AF / dst)
+
+
+def words(s):
+    """The product name in a text that a person reads."""
+    s = re.sub(r'AFFiNE (Cloud|Sync|Self-?hosted|AI)(?![A-Za-z])', lambda m: NAME + (' AI' if m[1] == 'AI' else ''), s)
+    return WORD.sub(NAME, s)
+
+
+def translations():
+    for f in (AF / 'packages/frontend/i18n/src/resources').glob('*.json'):
+        d = json.loads(f.read_text())
+
+        def walk(v):
+            if isinstance(v, dict):
+                return {k: walk(x) for k, x in v.items()}
+            return words(v) if isinstance(v, str) else v
+        f.write_text(json.dumps(walk(d), ensure_ascii=False, indent=2) + '\n')
+
+
+def fixed_texts():
+    """Texts that are in the code and not in the translation files."""
+    keep = re.compile(r"""toeverything/AFFiNE|Chat With AFFiNE AI|i18nKey|\bt\[|\bt\.t\(|^\s*(//|\*|/\*)""")
+    dirs = ['packages/frontend/core/src', 'packages/frontend/component/src', 'packages/frontend/admin/src',
+            'packages/frontend/apps', 'blocksuite/affine']
+    for d in dirs:
+        for f in (AF / d).rglob('*.ts*'):
+            if f.suffix not in ('.ts', '.tsx') or re.search(r'__tests__|node_modules|\.spec\.|\.stories\.|/dist/|/apps/\w+/(test|scripts)/', str(f)):
+                continue
+            s = f.read_text()
+            if 'AFFiNE' not in s:
+                continue
+            n = ''.join(line if keep.search(line) else words(line).replace('1_AFFiNE AI@', f'1_{NAME} AI@')
+                        for line in s.splitlines(True))
+            if n != s:
+                f.write_text(n)
+
+
+def look():
+    front = 'packages/frontend/component/src/'
+    fonts = AF / front / 'fonts/brand'
+    fonts.mkdir(exist_ok=True)
+    for f in ('Cabin', 'Cabin-Italic', 'EBGaramond', 'EBGaramond-Italic'):
+        t = TTFont(BRAND / 'fonts' / f'{f}.ttf')
+        t.flavor = 'woff2'
+        t.save(fonts / f'{f}.woff2')
+    for f in ('Cabin-OFL.txt', 'EBGaramond-OFL.txt'):
+        shutil.copyfile(BRAND / 'fonts' / f, fonts / f)
+    shutil.copyfile(BRAND / 'theme.css', AF / front / 'theme/brand.css')
+    edit(front + 'theme/index.ts', ("import './theme.css';", "import './theme.css';\nimport './brand.css';"))
+
+    # Database cells ask for the font "Inter" by its name, so this name now gives the brand font
+    edit(front + 'theme/fonts.css', ('url(../fonts/inter/Inter-VariableFont_slnt,wght.ttf)', 'url(../fonts/brand/Cabin.woff2)'), ("  font-variation-settings: 'slnt' -10;\n", ''))
+
+    # One place for the logo: all code asks @blocksuite/icons/rc for Logo1Icon, and gets ours
+    mark = json.loads((BRAND / 'out/mark.json').read_text())
+    svg = (BRAND / 'wordmark.svg').read_text()
+    box, tr, d = (re.search(p, svg).group(1) for p in (r'viewBox="([^"]+)"', r'transform="([^"]+)"', r' d="([^"]+)"'))
+    b = AF / front / 'brand'
+    b.mkdir(exist_ok=True)
+    (b / 'icons-rc.tsx').write_text(f"""// Made by Brotion's patch/apply.py
+import type {{ SVGProps }} from 'react';
+// @ts-ignore the real icon package
+export * from '../../../../../node_modules/@blocksuite/icons/dist/rc.mjs';
+export const Logo1Icon = (props: SVGProps<SVGSVGElement>) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" {{...props}}>
+    <path transform="{mark['transform']}" d="{mark['d']}" />
+  </svg>
+);
+""")
+    (b / 'wordmark.tsx').write_text(f"""// Made by Brotion's patch/apply.py
+export const Wordmark = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}" className="brand-wordmark" role="img" aria-label="{COMPANY.replace('&', '&amp;')}">
+    <path fill="currentColor" fillRule="evenodd" transform="{tr}" d="{d}" />
+  </svg>
+);
+""")
+    edit('tools/cli/src/rspack/index.ts', ("      alias: {\n        yjs:", """      alias: {
+        '@blocksuite/icons/rc$': ProjectRoot.join('packages/frontend/component/src/brand/icons-rc.tsx').value,
+        yjs:"""))
+    edit(front + 'components/auth-components/auth-header.tsx',
+         ("import { Logo1Icon } from '@blocksuite/icons/rc';", "import { Wordmark } from '../../brand/wordmark';"),
+         ("""      <p>
+        <Logo1Icon className="logo" />
+        {title}
+      </p>""", """      <Wordmark />
+      <p>{title}</p>"""),
+         ('<p>{subTitle}</p>', f"<p>{{subTitle === {json.dumps(COMPANY, ensure_ascii=False)} ? null : subTitle}}</p>"))
+    edit(front + 'components/affine-other-page-layout/layout.tsx',
+         (re.compile(r'\n      style=\{\{ backgroundImage: [^\n]*'), ''), (re.compile(r'  const \{ resolvedTheme \}.*?dotBgLight;\n\n', re.S), ''),
+         (re.compile(r"import (?:dotBg\w+|\{ useTheme \}) from [^\n]*\n"), ''))
+    (AF / 'packages/frontend/admin/src/modules/accounts/components/logo.tsx').write_text(
+        "import { Logo1Icon } from '@blocksuite/icons/rc';\n\nexport const Logo = () => <Logo1Icon width={24} height={24} />;\n")
+
+    out, pub = BRAND / 'out', 'packages/frontend/core/public/'
+    for n in (32, 36, 48, 72, 96, 144, 192):
+        put(out / f'favicon-{n}.png', f'{pub}favicon-{n}.png')
+    put(out / 'favicon.ico', pub + 'favicon.ico')
+    put(out / 'apple-touch-icon.png', pub + 'apple-touch-icon.png')
+    put(out / 'icon.ico', pub + 'imgs/app-icon-stable.ico')
+    m = json.loads((AF / pub / 'manifest.json').read_text())
+    m.update(name=NAME, short_name=NAME, description=CFG['description'], background_color='#f6f5f1')
+    m.pop('screenshots', None)
+    (AF / pub / 'manifest.json').write_text(json.dumps(m, indent=2, ensure_ascii=False) + '\n')
+    edit('tools/cli/src/rspack-shared/template.html',
+         ('<title>AFFiNE</title>', f'<title>{NAME}</title>'), ('content="#fafafa"', 'content="#f6f5f1"'),
+         (re.compile(r'\s*<meta\s+(?:name|property)="(?:twitter|og):[^>]*?/>', re.S), ''))
+    edit('tools/cli/src/rspack-shared/html-plugin.ts',
+         (re.compile(r'const DESCRIPTION = `[^`]*`;'), f'const DESCRIPTION = {json.dumps(CFG["description"])};'))
+
+
+def behaviour(server):
+    core = 'packages/frontend/core/src/'
+    # The app and the web page use our server and no other one
+    edit(core + 'modules/cloud/constant.ts',
+         (re.compile(r"serverName: 'AFFiNE Cloud'"), f'serverName: {json.dumps(COMPANY, ensure_ascii=False)}'),
+         ("""                  : 'https://app.affine.pro'
+                : location.origin,""", f"""                  : {json.dumps(server)}
+                : location.origin,"""),
+         ("stable: 'https://app.affine.pro'", "stable: ''"))
+    s = (AF / core / 'modules/cloud/constant.ts').read_text()
+    i = s.index("BUILD_CONFIG.appBuildType === 'stable'\n")
+    j = s.index("BUILD_CONFIG.appBuildType === 'beta'", i)
+    stable = s[i:j]
+    stable = re.sub(r'features: \[.*?\]', 'features: []', stable, flags=re.S)
+    stable = re.sub(r'oauthProviders: \[.*?\]', 'oauthProviders: []', stable, flags=re.S)
+    stable = stable.replace('ServerDeploymentType.Affine', 'ServerDeploymentType.Selfhosted')
+    (AF / core / 'modules/cloud/constant.ts').write_text(s[:i] + stable + s[j:])
+    edit(core + 'modules/cloud/server-name.ts',
+         ("'AFFiNE Self-hosted'", json.dumps(COMPANY, ensure_ascii=False)),
+         (re.compile(r'return serverName &&.*?;', re.S), 'return serverName || DEFAULT_SELF_HOSTED_SERVER_NAME;'))
+    edit('packages/frontend/apps/electron/src/main/protocol.ts', ("'https://app.affine.pro'", json.dumps(server)))
+    edit('packages/frontend/apps/electron/src/main/security/redirect-proxy.ts', ("stable: 'https://app.affine.pro'", f'stable: {json.dumps(server)}'))
+
+    # No use data goes to AFFiNE
+    edit('packages/frontend/track/src/telemetry.ts',
+         ('export async function sendTelemetryEvent(event: TelemetryEvent) {\n',
+          'export async function sendTelemetryEvent(event: TelemetryEvent): Promise<{ queued: boolean }> {\n  if (event) return { queued: false }; // brand: off\n'))
+    # Canvas fonts come from our own server
+    f = 'blocksuite/affine/shared/src/services/font-loader/config.ts'
+    edit(f, ('https://cdn.affine.pro/fonts/', '/fonts/'))
+
+    # The desktop app starts with the sign-in page: no intro film and no demo workspace on the Mac
+    edit('packages/frontend/apps/electron/src/main/windows-manager/stage.ts',
+         ("persistentConfig.get('onBoarding') ? 'onboarding' : 'main'", "'main'"),
+         (re.compile(r"import \{ persistentConfig \}[^\n]*\n"), ''))
+    for p in ('desktop/pages/index/index.tsx', 'components/hooks/affine/use-sign-out.ts',
+              'components/workspace-selector/user-with-workspace-list/index.tsx',
+              'components/workspace-selector/user-with-workspace-list/add-workspace/index.tsx'):
+        edit(core + p, ('BUILD_CONFIG.isNative', 'BUILD_CONFIG.isIOS'))
+    edit(core + 'components/workspace-selector/user-with-workspace-list/add-server/index.tsx', ('!BUILD_CONFIG.isNative', '!BUILD_CONFIG.isIOS'))
+
+    # No AI button: this server has no AI provider. Claude works through the plugin
+    edit(core + 'modules/feature-flag/constant.ts', (re.compile(r"(?<=enable-ai\.description',\n)    hide: true,\n    configurable: true,\n    defaultState: true,"),
+                                                     '    hide: true,\n    configurable: false,\n    defaultState: false,'))
+
+    edit(core + 'desktop/pages/workspace/layouts/workspace-layout.tsx', ("import { AIIsland } from '@affine/core/desktop/components/ai-island';\n", ''), ('      <AIIsland />\n', ''))
+
+    # Own link scheme, so that this app and AFFiNE can be on the same computer
+    scheme = CFG['scheme']
+    edit(core + 'utils/channel.ts', ("  'affine',\n", f"  '{scheme}',\n"), ("  affine: 'stable'", f"  {scheme}: 'stable'"),
+         ("stable: 'affine'", f"stable: '{scheme}'"))
+    edit('packages/frontend/apps/electron/src/main/deep-link.ts', ("buildType === 'stable' ? 'affine'", f"buildType === 'stable' ? '{scheme}'"))
+
+    # Updates come from us, not from AFFiNE
+    edit('packages/frontend/apps/electron/src/main/updater/electron-updater.ts',
+         ("const disabled = buildType === 'internal' || isDev;", "const disabled = Boolean(buildType) || isDev; // brand: off"))
+
+    # Links
+    url = '/download/' + NAME + '-arm64.dmg'
+    edit('tools/utils/src/build-config.ts',
+         ("downloadUrl: 'https://affine.pro/download'", f"downloadUrl: '{url}'"),
+         ("githubUrl: 'https://github.com/toeverything/AFFiNE'", f"githubUrl: '{CFG['source']}'"))
+    edit(core + 'modules/app-sidebar/views/app-download-button/index.tsx', ('`https://affine.pro/download?channel=stable`', 'BUILD_CONFIG.downloadUrl'))
+    edit(core + 'modules/app-sidebar/views/open-in-app-card/open-in-app-card.tsx', ('href="https://affine.pro/download"', 'href={BUILD_CONFIG.downloadUrl}'))
+    edit(core + 'modules/open-in-app/views/open-in-app-page.tsx',
+         (re.compile(r"'https://affine\.pro/download' \+ \(channel !== 'stable' \? '/beta-canary' : ''\)"), 'BUILD_CONFIG.downloadUrl'),
+         (re.compile(r'<div className=\{styles\.topNavLinks\}>.*?</div>', re.S), '<div className={styles.topNavLinks} />'))
+    edit('packages/frontend/component/src/components/affine-other-page-layout/use-nav-config.ts',
+         (re.compile(r'\(\) => \[.*?\n    \],', re.S), '() => [] as { title: string; path: string }[],'))
+    edit(core + 'components/root-app-sidebar/index.tsx', (re.compile(r'\n          <ExternalMenuLinkItem\n.*?\n          />', re.S), ''),
+         (re.compile(r"\n  ExternalMenuLinkItem,|import \{ ExternalMenuLinkItem \}[^\n]*\n"), ''))
+    edit(core + 'desktop/pages/workspace/share/share-footer.tsx', ('https://affine.pro/', CFG['source']))
+    edit(core + 'desktop/pages/workspace/share/share-page.tsx', ('href="https://affine.pro"', f'href="{CFG["source"]}"'))
+    edit(core + 'desktop/dialogs/setting/index.tsx',
+         (re.compile(r'\s*<div className=\{style\.footer\}>.*?/>\s*</div>(?=\s*<StarAFFiNEModal)', re.S), ''))
+
+    # About page: version and origin
+    version = json.loads((AF / 'package.json').read_text())['version']
+    a = core + 'desktop/dialogs/setting/general-setting/about/index.tsx'
+    row = lambda n, d, link: f"""        <SettingRow name={json.dumps(n)} desc={json.dumps(d)} style={{{{ cursor: 'pointer' }}}} onClick={{() => urlService.openPopupWindow('{link}')}}>
+          <OpenInNewIcon />
+        </SettingRow>
+"""
+    edit(a, (re.compile(r'        \{BUILD_CONFIG\.isElectron \? \(.*?\) : null\}\n', re.S), ''),
+         (re.compile(r"        <SettingRow\n          name=\{t\['com\.affine\.telemetry\.enable'\].*?</SettingRow>\n", re.S),
+          row(f'Based on AFFiNE Community Edition {version}', 'Copyright (c) TOEVERYTHING PTE. LTD. and its affiliates, MIT license', f'https://github.com/toeverything/AFFiNE/tree/v{version}')
+          + row(f'Source of {NAME}', CFG['source'].removeprefix('https://'), CFG['source'])),
+         (re.compile(r"      <SettingWrapper title=\{t\['com\.affine\.aboutAFFiNE\.contact\.title'\].*(?=    </>)", re.S), ''),
+         (re.compile(r'  const \{ (?:toggleAutoCheck|appSettings).*?\n'), ''),
+         (re.compile(r'  const onSwitch\w+ = useCallback\(.*?\n  \);\n\n', re.S), ''),
+         (re.compile(r"import \{ (?:Switch|useAppUpdater|useCallback|useAppSettingHelper|relatedLinks|UpdateCheckSection) \}[^\n]*\n"), ''),
+         ('ArrowRightSmallIcon, ', ''))
+
+
+def desktop():
+    app = 'packages/frontend/apps/electron/'
+    edit(app + 'scripts/make-env.ts',
+         ("`AFFiNE-${buildType}` : 'AFFiNE'", f"`{NAME}-${{buildType}}` : '{NAME}'"),
+         ("stable: 'pro.affine.app'", f"stable: '{CFG['appId']}'"))
+    edit(app + 'forge.config.mjs', ("audio from other apps by AFFiNE.", f"audio from other apps by {NAME}."))
+    out, icons = BRAND / 'out', app + 'resources/icons/'
+    for src, dst in (('icon.icns', 'icon.icns'), ('icon.ico', 'icon.ico'), ('icon.png', 'icon.png'), ('tray-icon.png', 'tray-icon.png'),
+                     ('icon_512x512.png', 'icon_stable_512x512.png'), ('icon_64x64.png', 'icon_stable_64x64.png')):
+        put(out / src, icons + dst)
+    edit(app + 'src/main/application-menu/create.ts', ('https://affine.pro/', CFG['source']),
+         ('https://docs.affine.pro/docs/hello-bonjour-aloha-你好', CFG['source'] + '#readme'))
+
+
+def left_over():
+    """Say where a person can still read the old name. The About page must name AFFiNE."""
+    r = subprocess.run(['grep', '-rnE', r"[>'\"` ]AFFiNE[ <'\"`.,]", '--include=*.tsx', '--include=en.json', '--include=de.json',
+                        'packages/frontend/core/src', 'packages/frontend/component/src', 'packages/frontend/admin/src', 'packages/frontend/i18n/src/resources'],
+                       cwd=AF, capture_output=True, text=True).stdout.splitlines()
+    skip = re.compile(r"""spec|stories|__tests__|toeverything/AFFiNE|\bt\[|i18nKey|Based on AFFiNE|general-setting/about|^[^:]+:\d+:\s*(//|\*|/\*|\{/\*)|^[^:]+json:\d+:\s*"[^"]*AFFiNE[^"]*": "(?!.*AFFiNE)""")
+    return [x[:200] for x in r if not skip.search(x)]
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('affine', type=pathlib.Path)
+    ap.add_argument('--server', required=True, help='public https address of your server, without a / at the end')
+    a = ap.parse_args()
+    AF = a.affine.resolve()
+    if not re.fullmatch(r'https?://[^/\s]+', a.server):
+        sys.exit('STOP: --server must be like https://board.example.com')
+    if subprocess.run(['git', 'status', '--porcelain', '-uno'], cwd=AF, capture_output=True, text=True).stdout:
+        sys.exit('STOP: the AFFiNE folder has changes. Run: git checkout -f && git clean -fd packages blocksuite tools')
+    behaviour(a.server), look(), desktop(), translations(), fixed_texts()
+    rest = left_over()
+    print('\n'.join(rest))
+    print(f'{NAME}: branded. Places with the old name: {len(rest)}')

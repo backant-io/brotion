@@ -1,0 +1,46 @@
+# Company board: official AFFiNE image, our web files from ./static
+name: brotion
+x-app: &app
+  image: ghcr.io/toeverything/affine:0.27.5
+  volumes:
+    - ./data/storage:/root/.affine/storage
+    - ./config:/root/.affine/config
+    - ./static:/app/static:ro
+  environment:
+    - REDIS_SERVER_HOST=redis
+    - DATABASE_URL=postgresql://affine@postgres:5432/affine
+    - DEPLOYMENT_TYPE=selfhosted
+services:
+  app:
+    <<: *app
+    container_name: brotion_app
+    ports: ['127.0.0.1:3010:3010']
+    depends_on:
+      redis: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      migration: { condition: service_completed_successfully }
+    restart: unless-stopped
+  migration:
+    <<: *app
+    container_name: brotion_migration
+    command: ['sh', '-c', 'node ./scripts/self-host-predeploy.js']
+    depends_on:
+      redis: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+  redis:
+    image: redis:8
+    container_name: brotion_redis
+    healthcheck: { test: ['CMD', 'redis-cli', 'ping'], interval: 10s, timeout: 5s, retries: 5 }
+    restart: unless-stopped
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: brotion_postgres
+    volumes: ['./data/postgres:/var/lib/postgresql/data']
+    environment:
+      POSTGRES_USER: affine
+      POSTGRES_DB: affine
+      POSTGRES_INITDB_ARGS: '--data-checksums'
+      # No port is open outside the Docker network of this area.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    healthcheck: { test: ['CMD', 'pg_isready', '-U', 'affine', '-d', 'affine'], interval: 10s, timeout: 5s, retries: 5 }
+    restart: unless-stopped

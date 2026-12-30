@@ -1,0 +1,42 @@
+#!/bin/bash
+# Build the branded web files and the Mac app (Apple chip) on Linux.
+#   ./build.sh AFFINE_FOLDER https://board.example.com
+# Needs: Node.js 22 with corepack, git, curl, unzip, python3 with fontTools and brotli, about 12 GB of memory.
+set -euo pipefail
+AF=${1:?folder for the AFFiNE checkout} SERVER=${2:?public address of your server}
+HERE=$(cd "$(dirname "$0")" && pwd) V=$(cat "$HERE/VERSION") OUT="$HERE/dist"
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 BUILD_TYPE=stable NODE_ENV=production PUBLIC_PATH=/ NODE_OPTIONS=--max-old-space-size=12000
+
+[ -d "$AF/.git" ] || git clone -q --depth 1 -b "v$V" https://github.com/toeverything/AFFiNE.git "$AF"
+cd "$AF"
+if [ "$(git describe --tags --exact-match 2>/dev/null)" != "v$V" ]; then git fetch -q --depth 1 origin tag "v$V"; git checkout -qf "v$V"; fi
+git checkout -qf . && git clean -fdq packages blocksuite tools
+corepack enable
+NODE_ENV=development yarn install
+python3 "$HERE/patch/apply.py" . --server "$SERVER"
+
+# The Mac part in Rust comes from the official release of the same version. Linux cannot build it.
+NATIVE=packages/frontend/native/affine.darwin-arm64.node
+T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
+curl -fsSL -o "$T/a.zip" "https://github.com/toeverything/AFFiNE/releases/download/v$V/affine-$V-stable-macos-arm64.zip"
+unzip -p "$T/a.zip" 'AFFiNE.app/Contents/Resources/app.asar.unpacked/dist/affine.darwin-arm64.node' > "$NATIVE"
+
+# Two at a time: each build needs much memory
+yarn affine @affine/web build & a=$!; yarn affine @affine/electron-renderer build & b=$!; wait $a; wait $b
+yarn affine @affine/admin build & a=$!; yarn affine @affine/mobile build & b=$!; wait $a; wait $b
+yarn affine @affine/electron build
+
+mkdir -p "$OUT"; rm -rf "${OUT:?}/static" "${OUT:?}/Brotion.app"
+cd packages/frontend
+cp -r apps/web/dist "$OUT/static"; cp -r admin/dist "$OUT/static/admin"; cp -r apps/mobile/dist "$OUT/static/mobile"
+find "$OUT/static" -name '*.map' -delete
+
+cd apps/electron; rm -rf resources/web-static out
+cp -r ../electron-renderer/dist resources/web-static; find resources/web-static -name '*.map' -delete
+# The packer calls codesign of macOS. The real signature comes later from mac-sign.sh
+mkdir "$T/bin"; printf '#!/bin/sh\nexit 0\n' > "$T/bin/codesign"; chmod +x "$T/bin/codesign"
+cd "$AF"
+PATH="$T/bin:$PATH" SKIP_WEB_BUILD=1 SKIP_GENERATE_ASSETS=1 AFFINE_UNSIGNED_PACKAGE=1 SKIP_BUNDLE=1 \
+  yarn affine @affine/electron package --platform=darwin --arch=arm64
+cp -a packages/frontend/apps/electron/out/stable/*-darwin-arm64/*.app "$OUT/"
+ls "$OUT"

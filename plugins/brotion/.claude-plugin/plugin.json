@@ -1,0 +1,56 @@
+{
+  "name": "brotion",
+  "version": "1.0.0",
+  "description": "Read and change your Brotion or AFFiNE board from Claude, with your own account.",
+  "author": { "name": "Hegler & Köhler" },
+  "homepage": "https://github.com/backant-io/brotion",
+  "repository": "https://github.com/backant-io/brotion",
+  "license": "MIT",
+  "userConfig": {
+    "server": {
+      "type": "string",
+      "title": "Server address",
+      "description": "Address of your board, for example https://board.example.com",
+      "required": true
+    },
+    "email": {
+      "type": "string",
+      "title": "Email",
+      "description": "The email of your own account on the board",
+      "required": true
+    },
+    "password": {
+      "type": "string",
+      "title": "Password",
+      "description": "The password of this account. Claude Code keeps it in the keychain of your computer",
+      "sensitive": true,
+      "required": true
+    },
+    "workspace": {
+      "type": "string",
+      "title": "Workspace ID",
+      "description": "The part after /workspace/ in the address of a page",
+      "required": true
+    },
+    "files": {
+      "type": "directory",
+      "title": "Upload folder",
+      "description": "Claude can attach files from this folder only. Do not use your home folder",
+      "default": "/tmp"
+    }
+  },
+  "mcpServers": {
+    "board": {
+      "command": "npx",
+      "args": ["-y", "--package=affine-mcp-server@3.21.0", "affine-mcp"],
+      "env": {
+        "AFFINE_BASE_URL": "${user_config.server}",
+        "AFFINE_EMAIL": "${user_config.email}",
+        "AFFINE_PASSWORD": "${user_config.password}",
+        "AFFINE_WORKSPACE_ID": "${user_config.workspace}",
+        "AFFINE_BLOB_UPLOAD_FILE_ROOTS": "${user_config.files}",
+        "AFFINE_DISABLED_TOOLS": "publish_doc,delete_workspace,create_workspace,update_workspace,delete_doc,delete_blob,cleanup_blobs,update_settings,update_profile,sign_in"
+      }
+    }
+  }
+}

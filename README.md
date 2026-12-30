@@ -1,0 +1,80 @@
+# Brotion
+
+A company board on your own server: documents, whiteboards and databases, with your brand, a Mac app and direct access for Claude.
+
+Brotion is a variation of [AFFiNE](https://github.com/toeverything/AFFiNE) Community Edition 0.27.5. This repository has only our part. The scripts take AFFiNE from its own repository, at a fixed version, and change the web app and the desktop app. The server is the official, unchanged AFFiNE image.
+
+| Part | What it does |
+|---|---|
+| `plugins/brotion` | Claude plugin: reads and changes the board with your own account, with four skills |
+| `brand` | Name, colours, fonts, word mark and app icon. Change these files for your own brand |
+| `patch/apply.py` | Puts the brand into an AFFiNE checkout |
+| `build.sh`, `mac-sign.sh` | Build the web files and the Mac app |
+| `deploy` | Server setup with Docker, Cloudflare Tunnel and a backup each night |
+
+## Use Claude with your board
+
+This also works with a normal self-hosted AFFiNE, version 0.27.
+
+```bash
+claude plugin marketplace add backant-io/brotion
+claude plugin install brotion@brotion \
+  --config server=https://board.example.com \
+  --config email=you@example.com \
+  --config workspace=WORKSPACE_ID
+```
+
+Then type `/plugin configure brotion@brotion` in Claude Code and enter the password of your board account. Claude Code keeps it in the keychain. The workspace ID is the part after `/workspace/` in the address of a page.
+
+| Skill | For |
+|---|---|
+| `board` | Find, read and change pages, tasks and decisions. Claude uses it by itself |
+| `/brotion:week` | Weekly review: late tasks, this week, open decisions, numbers |
+| `/brotion:meeting-notes` | Notes of a talk become a page, tasks and decisions |
+| `/brotion:new-board` | Makes the operations board in an empty workspace |
+
+The plugin starts [affine-mcp-server](https://github.com/DAWNCR0W/affine-mcp-server) 3.21.0 (MIT) on your computer. Tools that delete for ever or publish a page on the internet are off. You can turn them on in `plugins/brotion/.claude-plugin/plugin.json`.
+
+## Make your own version
+
+1. Change `brand/brand.json`, `brand/wordmark.svg` and `brand/theme.css`, then run `python3 brand/make.py` for the icons (needs Pillow and fontTools).
+2. Build on Linux with Node.js 22, git and Python (fontTools, brotli):
+
+   ```bash
+   ./build.sh ~/affine https://board.example.com
+   ```
+
+   The result: `dist/static` for the server and `dist/Brotion.app` for Macs with Apple chips.
+3. Sign the Mac app on a Mac with your own Apple Developer ID:
+
+   ```bash
+   ./mac-sign.sh dist/Brotion.app "Developer ID Application: NAME (TEAM)" NOTARY_PROFILE dist
+   ```
+
+## Run the server
+
+```bash
+mkdir -p /srv/brotion && cd /srv/brotion
+# copy deploy/compose.yml, deploy/backup.sh and dist/static to this folder
+mkdir -p config && cp config.example.json config/config.json   # change name and address
+docker compose up -d
+```
+
+Open `/admin` on the server **before** you make the address public: the first visitor makes the administrator account. Sign-up is off in `config.example.json`, so the administrator adds the other people.
+
+`deploy/web.sh` puts new web files on a running server. `deploy/brotion-tunnel.service` runs a Cloudflare Tunnel, so no port of the server is open. `deploy/backup.sh` saves the database, the files and the key.
+
+## Update to a new AFFiNE version
+
+Change the version in `VERSION` and in `deploy/compose.yml` and run `build.sh`. `patch/apply.py` stops with the name of the file when AFFiNE has changed a place that we patch. Correct that edit and run it again. Web files and server must have the same version.
+
+What the patch changes besides the look: the apps talk only to your server, no use data goes to AFFiNE, the Mac app does not update itself from AFFiNE, and the AI button is off because Claude does this work.
+
+## Licenses
+
+- Our scripts, the theme and the plugin: MIT, see `LICENSE`.
+- AFFiNE: Copyright (c) TOEVERYTHING PTE. LTD. and its affiliates. The web app and the desktop app are MIT. The server has [its own license](https://github.com/toeverything/AFFiNE/blob/v0.27.5/packages/backend/server/LICENSE), so we do not copy or change it here. Read it before you use the server in a company.
+- Fonts EB Garamond and Cabin: SIL Open Font License, see `brand/fonts`.
+- The name and the word mark "Hegler & Köhler" are not under a free license. Use your own.
+
+Brotion is not a product of AFFiNE, and it has no connection with Notion Labs.
