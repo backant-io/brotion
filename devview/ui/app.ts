@@ -31,6 +31,14 @@ const THEME = {
 };
 
 const phone = matchMedia('(max-width: 700px)');
+/** Command, Control, Option and Shift of the bar on a phone: a tap holds one for the next key. */
+const held = new Set<string>();
+const hold = (k?: string) => {
+  if (!k) held.clear(); else if (!held.delete(k)) held.add(k);
+  document.querySelectorAll<HTMLElement>('[data-hold]').forEach(b => b.setAttribute('aria-pressed', String(held.has(b.dataset.hold!))));
+};
+// No control characters: they could end the pasted text and act as keys
+const clean = (raw: string) => raw.replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
 let terms = new Map<string, Term>(), boards: Board[] = [], active = 0, loading = false;
 const shown = new Map<string, Window_>();
 const grid = GridStack.init({ column: COLUMNS, cellHeight: ROW, margin: 5, float: true, animate: false, handle: '.head', resizable: { handles: 'e,se,s,sw,w' } }, $('grid'));
@@ -78,7 +86,7 @@ class Window_ {
     p.registerCsiHandler({ prefix: '>', final: 'u' }, () => { this.kitty++; return true; });
     p.registerCsiHandler({ prefix: '=', final: 'u' }, a => { this.kitty = Number(a[0] ?? 0) ? 1 : 0; return true; });
     p.registerCsiHandler({ prefix: '<', final: 'u' }, a => { this.kitty = Math.max(0, this.kitty - (Number(a[0]) || 1)); return true; });
-    const write = (d: string) => { rex.write(this.id, d).catch(console.error); };
+    const write = (d: string) => { const k = this.held(d); if (k) rex.write(this.id, k).catch(console.error); };
     this.term.onData(write);
     this.term.onBinary(write);
     this.term.attachCustomKeyEventHandler(e => {
@@ -88,6 +96,29 @@ class Window_ {
       if (e.metaKey && e.key === 'k') return false;
       return true;
     });
+  }
+
+  /** One key together with the held keys of the phone bar. */
+  private held(d: string) {
+    const arrow = /^\x1b[[O]([A-D])$/.exec(d)?.[1];
+    if (!held.size || (d.length > 1 && !arrow)) return d;
+    const [cmd, ctrl, alt, shift] = ['cmd', 'ctrl', 'alt', 'shift'].map(k => held.has(k));
+    hold();
+    if (cmd) {
+      // As on the Mac. A finger cannot select here, so copy takes what is on the screen
+      if (d === 'v') navigator.clipboard.readText().then(t => this.term.paste(clean(t))).catch(console.error);
+      if (d === 'c') { const y = this.term.buffer.active.viewportY; if (!this.term.hasSelection()) this.term.selectLines(y, y + this.term.rows - 1); navigator.clipboard.writeText(this.term.getSelection().trim()).catch(console.error); this.term.clearSelection(); }
+      if (arrow === 'A') this.term.scrollToTop();
+      if (arrow === 'B') this.term.scrollToBottom();
+      return ({ k: '\x0c', '\x7f': '\x15', C: '\x05', D: '\x01' } as Record<string, string>)[arrow ?? d] ?? '';
+    }
+    if (arrow) return `\x1b[1;${1 + Number(shift) + 2 * Number(alt) + 4 * Number(ctrl)}${arrow}`;
+    if (d === '\t') return shift ? '\x1b[Z' : d;
+    if (d === '\r') return shift && this.kitty ? '\x1b[13;2u' : shift || alt ? '\x1b\r' : d;
+    if (d === '\x7f') return ctrl ? '\x17' : alt ? '\x1b\x7f' : d;
+    let k = shift ? d.toUpperCase() : d;
+    if (ctrl) k = k === ' ' ? '\0' : k === '/' ? '\x1f' : /^[a-z[\\\]^_@]$/i.test(k) ? String.fromCharCode(k.charCodeAt(0) & 31) : k;
+    return alt ? '\x1b' + k : k;
   }
 
   name() {
@@ -161,15 +192,17 @@ class Window_ {
 
   /** Text from the message field. A program that knows pasted text gets it in one piece, so a new line does not send it. */
   type(raw: string) {
-    // No control characters: they could end the pasted text and act as keys
-    const text = raw.replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
-    const paste = this.term.modes.bracketedPasteMode;
+    const text = clean(raw), paste = this.term.modes.bracketedPasteMode;
     rex.write(this.id, paste ? `\x1b[200~${text}\x1b[201~` : text).then(() => sleep(60)).then(() => rex.write(this.id, '\r')).catch(console.error);
   }
   press(key: string) {
-    const arrow = this.term.modes.applicationCursorKeysMode ? '\x1bO' : '\x1b[', keys: Record<string, string> = { esc: '\x1b', tab: '\t', mode: '\x1b[Z', up: arrow + 'A', down: arrow + 'B', stop: '\x03', enter: '\r' };
-    if (keys[key]) rex.write(this.id, keys[key]).catch(console.error);
+    const arrow = this.term.modes.applicationCursorKeysMode ? '\x1bO' : '\x1b[', keys: Record<string, string> = { esc: '\x1b', tab: '\t', mode: '\x1b[Z', up: arrow + 'A', down: arrow + 'B', right: arrow + 'C', left: arrow + 'D', stop: '\x03', enter: '\r' };
+    this.term.scrollToBottom();
+    const k = this.held(keys[key] ?? key);
+    if (k) rex.write(this.id, k).catch(console.error);
   }
+  typing() { return this.box.contains(document.activeElement); }
+  touch() { this.term.focus(); }
 
   focus() { this.box.closest('.grid-stack-item')?.scrollIntoView({ block: 'nearest' }); this.term.focus(); }
   full() { const on = this.box.classList.toggle('full'); document.body.classList.toggle('one', on); this.term.focus(); }
@@ -196,6 +229,8 @@ function enter(id: string) {
 }
 function leave() {
   if (!single) return;
+  hold();
+  $('pad').hidden = true;
   single.stop();
   shown.delete(single.id);
   single.box.remove();
@@ -324,7 +359,32 @@ function ask() {
 }
 
 $('leave').onclick = leave;
-document.querySelectorAll<HTMLElement>('.keys button').forEach(b => { b.onpointerdown = e => { e.preventDefault(); single?.press(b.dataset.key!); }; });
+// The bar never takes the focus, or the keyboard goes away
+$('phone').querySelectorAll<HTMLElement>('.more, .bar, #pad').forEach(b => { b.onmousedown = e => e.preventDefault(); });
+$('phone').querySelectorAll<HTMLElement>('[data-key]').forEach(b => { b.onclick = () => single?.press(b.dataset.key!); });
+$('phone').querySelectorAll<HTMLElement>('[data-hold]').forEach(b => { b.onclick = () => { hold(b.dataset.hold); if (held.size && b.dataset.hold !== 'shift') single?.touch(); }; });
+$('add').onclick = () => { const t = single && terms.get(single.id); ask(); if (t) document.querySelector<HTMLInputElement>('#ask [name=folder]')!.value = t.folder; };
+$('board').onclick = () => { const a = document.activeElement; if (a instanceof HTMLTextAreaElement) a.blur(); else single?.touch(); };
+$('compose').onclick = () => { if (document.body.classList.toggle('direct')) single?.touch(); else document.querySelector<HTMLElement>('#message textarea')!.focus(); };
+addEventListener('focusin', e => document.body.classList.toggle('typing', e.target instanceof HTMLTextAreaElement));
+addEventListener('focusout', () => document.body.classList.remove('typing'));
+{
+  // Pull the round key in one direction: the arrow repeats until you let go. A tap shows four buttons.
+  const s = $('stick');
+  let at: [number, number] | undefined, dir = '', moved = false, timer: ReturnType<typeof setTimeout>;
+  const again = () => { single?.press(dir); timer = setTimeout(again, 90); };
+  s.onpointerdown = e => { s.setPointerCapture(e.pointerId); at = [e.clientX, e.clientY]; dir = ''; moved = false; };
+  s.onpointermove = e => {
+    if (!at) return;
+    const x = e.clientX - at[0], y = e.clientY - at[1], now = Math.hypot(x, y) < 14 ? '' : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up';
+    if (now === dir) return;
+    clearTimeout(timer);
+    dir = now;
+    if (dir) { moved = true; single?.press(dir); timer = setTimeout(again, 350); }
+  };
+  s.onpointerup = s.onpointercancel = () => { at = undefined; clearTimeout(timer); };
+  s.onclick = () => { if (!moved) $('pad').hidden = !$('pad').hidden; moved = false; };
+}
 {
   const f = $<HTMLFormElement>('message'), t = f.querySelector('textarea')!;
   const grow = () => { t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight + 2, 140)}px`; };

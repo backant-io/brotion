@@ -143,3 +143,8 @@ input, textarea, select, button { font-family: inherit; }
   div:has(.brand-wordmark) > div:not(:has(.brand-wordmark)) > img { display: none; }
   .brand-wordmark { max-width: 220px; }
 }
+
+/* Phone app: the page goes to the edges of the screen. The colour goes behind the clock, the content stays below it. In a browser these values are 0 */
+#app { box-sizing: border-box; background: var(--affine-background-primary-color); padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+#app > div:has(> * > [data-testid=main-container]) { height: 100%; }
+[data-testid=app-sidebar-wrapper] { box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom); }

@@ -138,9 +138,12 @@ export const Wordmark = () => (
     m.pop('screenshots', None)
     (AF / pub / 'manifest.json').write_text(json.dumps(m, indent=2, ensure_ascii=False) + '\n')
     edit('tools/cli/src/rspack-shared/template.html',
-         ('<title>AFFiNE</title>', f'<title>{NAME}</title>'), ('content="#fafafa"', 'content="#f6f5f1"'),
+         ('<title>AFFiNE</title>', f'<title>{NAME}</title>'),
+         # Without this line a phone takes the colour of the page, in light and in dark mode
+         ('    <meta name="theme-color" content="#fafafa" />\n', ''),
          (re.compile(r'\s*<meta\s+(?:name|property)="(?:twitter|og):[^>]*?/>', re.S), ''))
     edit('tools/cli/src/rspack-shared/html-plugin.ts',
+         ("BUILD_CONFIG.isMobileEdition ? 'cover' : 'auto'", "'cover'"),
          (re.compile(r'const DESCRIPTION = `[^`]*`;'), f'const DESCRIPTION = {json.dumps(CFG["description"])};'))
 
 
