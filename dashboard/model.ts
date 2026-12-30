@@ -75,6 +75,13 @@ export const iso = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${t
 export const at = (day: string) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d); };
 export const plus = (day: string, n: number) => { const d = at(day); d.setDate(d.getDate() + n); return iso(d); };
 export const between = (a: string, b: string) => Math.round((at(b).getTime() - at(a).getTime()) / 864e5);
+/** First and last day of a calendar event. An all-day event starts at midnight in the time zone of its calendar, so read its day there. */
+export function eventDays(e: { allDay: boolean; startAtUtc: string; endAtUtc: string; originalTimezone?: string | null }): [string, string] {
+  const a = new Date(e.startAtUtc), z = new Date(Math.max(a.getTime(), new Date(e.endAtUtc).getTime() - 1)); // the end is not part of the event
+  if (!e.allDay) return [iso(a), iso(z)];
+  const f = new Intl.DateTimeFormat('sv-SE', { timeZone: e.originalTimezone ?? 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' });
+  return [f.format(a), f.format(z)];
+}
 export const monday = (day: string) => plus(day, -((at(day).getDay() + 6) % 7));
 
 /** Claude writes midnight in UTC, the table editor writes midnight here. Both mean the same day. */
