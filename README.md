@@ -1,4 +1,4 @@
-# Brotion
+# Brotion, neutral template
 
 A company board on your own server: documents, whiteboards and databases, with your brand, a Mac app and direct access for Claude.
 
@@ -38,7 +38,7 @@ The plugin starts [affine-mcp-server](https://github.com/DAWNCR0W/affine-mcp-ser
 
 ## Make your own version
 
-Start with the branch [`template`](https://github.com/backant-io/brotion/tree/template). It has a neutral brand. The main branch has the brand of Hegler & Köhler, which you may not use.
+This branch has a neutral brand, so you can use it directly.
 
 1. Change `brand/brand.json` and `brand/theme.css`. Then run `python3 brand/make.py --wordmark` (needs Pillow and fontTools). It makes the icons, and a word mark from your company name. Do you have a logo? Put it into `brand/wordmark.svg` as one path and run `make.py` without `--wordmark`.
 2. Build on Linux with Node.js 22, git and Python (fontTools, brotli):
@@ -78,6 +78,5 @@ What the patch changes besides the look: the apps talk only to your server, no u
 - Our scripts, the theme and the plugin: MIT, see `LICENSE`.
 - AFFiNE: Copyright (c) TOEVERYTHING PTE. LTD. and its affiliates. The web app and the desktop app are MIT. The server has [its own license](https://github.com/toeverything/AFFiNE/blob/v0.27.5/packages/backend/server/LICENSE), so we do not copy or change it here. Read it before you use the server in a company.
 - Fonts EB Garamond and Cabin: SIL Open Font License, see `brand/fonts`.
-- The name and the word mark "Hegler & Köhler" are not under a free license. Use your own.
 
 Brotion is not a product of AFFiNE, and it has no connection with Notion Labs.

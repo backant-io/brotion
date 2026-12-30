@@ -1,9 +1,15 @@
 {
   "name": "Brotion",
-  "company": "Hegler & Köhler",
-  "appId": "io.backant.brotion",
+  "company": "Your Company",
+  "appId": "com.example.brotion",
   "scheme": "brotion",
-  "description": "Docs, whiteboards and databases of the company in one place.",
+  "description": "Docs, whiteboards and databases of your company in one place.",
   "source": "https://github.com/backant-io/brotion",
-  "icon": { "letter": "B", "font": "fonts/EBGaramond.ttf", "weight": 600, "color": "#F6F5F1", "background": "#19191B" }
+  "icon": {
+    "letter": "B",
+    "font": "fonts/EBGaramond.ttf",
+    "weight": 600,
+    "color": "#F6F5F1",
+    "background": "#19191B"
+  }
 }
