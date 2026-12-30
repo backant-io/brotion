@@ -14,7 +14,7 @@
   --affine-font-serif-family: var(--brand-serif);
 }
 
-:root,
+:root:not([data-theme='dark']),
 [data-theme='light'] {
   /* Papier, Papier 2, Linie, Schwarz */
   --brand-paper: #f6f5f1; --brand-paper-2: #e8e4db; --brand-line: #a9a69d; --brand-ink: #19191b; --brand-raised: #fbfaf7;

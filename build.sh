@@ -19,6 +19,8 @@ python3 "$HERE/patch/apply.py" . --server "$SERVER"
 NATIVE=packages/frontend/native/affine.darwin-arm64.node
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
 curl -fsSL -o "$T/a.zip" "https://github.com/toeverything/AFFiNE/releases/download/v$V/affine-$V-stable-macos-arm64.zip"
+# Stop when the file is not the one that we checked (its Apple signature was valid)
+echo "$(cat "$HERE/patch/affine-macos-arm64.zip.sha256")  $T/a.zip" | sha256sum -c -
 unzip -p "$T/a.zip" 'AFFiNE.app/Contents/Resources/app.asar.unpacked/dist/affine.darwin-arm64.node' > "$NATIVE"
 
 # Two at a time: each build needs much memory

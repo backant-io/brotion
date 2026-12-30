@@ -1,6 +1,6 @@
 {
   "name": "brotion",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Read and change your Brotion or AFFiNE board from Claude, with your own account.",
   "author": { "name": "Hegler & Köhler" },
   "homepage": "https://github.com/backant-io/brotion",
@@ -35,8 +35,8 @@
     "files": {
       "type": "directory",
       "title": "Upload folder",
-      "description": "Claude can attach files from this folder only. Do not use your home folder",
-      "default": "/tmp"
+      "description": "Claude can attach files from this folder only. Make a new, empty folder for it. Do not use your home folder or a folder that other programs use",
+      "required": true
     }
   },
   "mcpServers": {
@@ -49,7 +49,7 @@
         "AFFINE_PASSWORD": "${user_config.password}",
         "AFFINE_WORKSPACE_ID": "${user_config.workspace}",
         "AFFINE_BLOB_UPLOAD_FILE_ROOTS": "${user_config.files}",
-        "AFFINE_DISABLED_TOOLS": "publish_doc,delete_workspace,create_workspace,update_workspace,delete_doc,delete_blob,cleanup_blobs,update_settings,update_profile,sign_in"
+        "AFFINE_DISABLED_TOOLS": "publish_doc,delete_workspace,create_workspace,update_workspace,delete_doc,delete_blob,cleanup_blobs,update_settings,update_profile,sign_in,delete_database_column,delete_folder,delete_collection,delete_tag,delete_custom_property,create_workspace_blueprint,restore_workspace_backup"
       }
     }
   }

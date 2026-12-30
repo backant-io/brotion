@@ -21,7 +21,8 @@ claude plugin marketplace add backant-io/brotion
 claude plugin install brotion@brotion \
   --config server=https://board.example.com \
   --config email=you@example.com \
-  --config workspace=WORKSPACE_ID
+  --config workspace=WORKSPACE_ID \
+  --config files=/path/to/an/upload/folder
 ```
 
 Then type `/plugin configure brotion@brotion` in Claude Code and enter the password of your board account. Claude Code keeps it in the keychain. The workspace ID is the part after `/workspace/` in the address of a page.
@@ -33,7 +34,7 @@ Then type `/plugin configure brotion@brotion` in Claude Code and enter the passw
 | `/brotion:meeting-notes` | Notes of a talk become a page, tasks and decisions |
 | `/brotion:new-board` | Makes the operations board in an empty workspace |
 
-The plugin starts [affine-mcp-server](https://github.com/DAWNCR0W/affine-mcp-server) 3.21.0 (MIT) on your computer. Tools that delete for ever or publish a page on the internet are off. You can turn them on in `plugins/brotion/.claude-plugin/plugin.json`.
+The plugin starts [affine-mcp-server](https://github.com/DAWNCR0W/affine-mcp-server) 3.21.0 (MIT) on your computer. Claude can attach files only from the upload folder, so make a new folder for it. Tools that delete for ever or publish a page on the internet are off. You can turn them on in `plugins/brotion/.claude-plugin/plugin.json`.
 
 ## Make your own version
 
@@ -66,7 +67,7 @@ Open `/admin` on the server **before** you make the address public: the first vi
 
 ## Update to a new AFFiNE version
 
-Change the version in `VERSION` and in `deploy/compose.yml` and run `build.sh`. `patch/apply.py` stops with the name of the file when AFFiNE has changed a place that we patch. Correct that edit and run it again. Web files and server must have the same version.
+Change the version in `VERSION` and in `deploy/compose.yml`, put the checksum of the new Mac zip file from the AFFiNE release page into `patch/affine-macos-arm64.zip.sha256`, and run `build.sh`. `patch/apply.py` stops with the name of the file when AFFiNE has changed a place that we patch. Correct that edit and run it again. Web files and server must have the same version.
 
 What the patch changes besides the look: the apps talk only to your server, no use data goes to AFFiNE, the Mac app does not update itself from AFFiNE, and the AI button is off because Claude does this work.
 
