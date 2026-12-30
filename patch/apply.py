@@ -206,6 +206,17 @@ def behaviour(server):
     edit('packages/frontend/apps/electron/src/main/updater/electron-updater.ts',
          ("const disabled = buildType === 'internal' || isDev;", "const disabled = Boolean(buildType) || isDev; // brand: off"))
 
+    # AFFiNE 0.27.5 for Mac crashes at quit: a hidden window destroys the windows inside its own close event.
+    # So: save and end the helper as before, and then leave without that code
+    edit('packages/frontend/apps/electron/src/main/cleanup.ts',
+         ("app.on('before-quit', () => {\n", "let leaving = false;\napp.on('before-quit', event => {\n  event.preventDefault();\n  if (leaving) return;\n  leaving = true;\n  setTimeout(() => app.exit(0), 600);\n"))
+    # No questions of macOS about the keychain. The sign-in is then in a file that only this macOS user can read
+    edit('packages/frontend/apps/electron/src/main/index.ts',
+         ("app.commandLine.appendSwitch('force-color-profile', 'srgb');", "app.commandLine.appendSwitch('force-color-profile', 'srgb');\napp.commandLine.appendSwitch('use-mock-keychain');"))
+
+    # No button to the news of AFFiNE
+    edit(core + 'components/root-app-sidebar/updater-button.tsx', ('changelogUnread={appUpdater.changelogUnread}', 'changelogUnread={false}'))
+
     # Links
     url = '/download/' + NAME + '-arm64.dmg'
     edit('tools/utils/src/build-config.ts',
