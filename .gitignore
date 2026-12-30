@@ -1,3 +1,6 @@
 .DS_Store
 /dist/
 __pycache__/
+node_modules/
+/dashboard/dev/data.json
+/dashboard/dev/out/

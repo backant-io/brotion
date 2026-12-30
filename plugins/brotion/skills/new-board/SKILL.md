@@ -1,6 +1,6 @@
 ---
 name: new-board
-description: Make a company operations board in an empty Brotion or AFFiNE workspace, with the pages Start, Tasks, Decisions, Dates, Launch checklist and Numbers. Use only when the user asks for a new board.
+description: Make a company operations board in an empty Brotion or AFFiNE workspace, with the pages Home, Tasks, Decisions, Dates, Launch checklist and Numbers. Use only when the user asks for a new board.
 disable-model-invocation: true
 ---
 
@@ -20,5 +20,5 @@ disable-model-invocation: true
 | Numbers | First a table with the goal for each month. Then the database "Weekly numbers": Date date, one number column for each number, Note rich-text |
 
 5. Add kanban views with `add_database_view`: Tasks by Status, Business and Owner, Decisions by Status.
-6. Write the page **Start**: one sentence about the company, links to the five pages, and these rules: a task is in one place only, a decision counts when it has an answer, no customer data and no passwords on the board.
-7. Read each page back and give the user the link to Start.
+6. Make the page **Project template** and then **Home** with the skill `dashboard`: templates `project.yaml` and `home.yaml`, with the real names of the people and businesses. Make one page for each business from `area.yaml`.
+7. Read each page back and give the user the link to Home. Tell the user the rules: a task is in one place only, a decision counts when it has an answer, no customer data and no passwords on the board.

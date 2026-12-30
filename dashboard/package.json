@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test model.test.ts", "dev": "node dev/build.mjs --serve", "check-tool": "esbuild dev/check.ts --bundle --platform=node --format=cjs --outfile=../plugins/brotion/skills/dashboard/check.cjs" },
+  "devDependencies": { "@blocksuite/icons": "2.2.17", "@types/react": "19.2.2", "esbuild": "0.25.10", "react": "19.2.1", "react-dom": "19.2.1", "yaml": "2.8.3" }
+}
