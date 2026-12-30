@@ -38,7 +38,15 @@ cp -r ../electron-renderer/dist resources/web-static; find resources/web-static 
 # The packer calls codesign of macOS. The real signature comes later from mac-sign.sh
 mkdir "$T/bin"; printf '#!/bin/sh\nexit 0\n' > "$T/bin/codesign"; chmod +x "$T/bin/codesign"
 cd "$AF"
-PATH="$T/bin:$PATH" SKIP_WEB_BUILD=1 SKIP_GENERATE_ASSETS=1 AFFINE_UNSIGNED_PACKAGE=1 SKIP_BUNDLE=1 \
+# The app needs its own node_modules, as in the official build. Without this step it does not start.
+[ -L packages/frontend/apps/electron/node_modules ] && rm packages/frontend/apps/electron/node_modules
+YARN_NM_HOISTING_LIMITS=workspaces YARN_NM_MODE=classic YARN_ENABLE_SCRIPTS=false NODE_ENV=development \
+  yarn workspaces focus @affine/electron @affine/monorepo @affine/nbstore @toeverything/infra
+PATH="$T/bin:$PATH" SKIP_WEB_BUILD=1 SKIP_GENERATE_ASSETS=1 AFFINE_UNSIGNED_PACKAGE=1 SKIP_BUNDLE=1 HOIST_NODE_MODULES=1 \
   yarn affine @affine/electron package --platform=darwin --arch=arm64
+for m in electron-updater link-preview-js async-call-rpc set-cookie-parser; do
+  head -c 4000000 packages/frontend/apps/electron/out/stable/*-darwin-arm64/*.app/Contents/Resources/app.asar | grep -ca "\"$m\":{\"files\"" >/dev/null ||
+    { echo "STOP: the library $m is not in the app" >&2; exit 1; }
+done
 cp -a packages/frontend/apps/electron/out/stable/*-darwin-arm64/*.app "$OUT/"
 ls "$OUT"
