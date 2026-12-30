@@ -25,6 +25,6 @@ case ${3:-sim} in
 P
     rm -rf "$OUT/export"; xcodebuild -exportArchive -archivePath "$OUT/Board.xcarchive" -exportOptionsPlist "$OUT/export.plist" -exportPath "$OUT/export" -allowProvisioningUpdates
     [ "$3" = testflight ] && exit 0
-    D=${4:-$(xcrun devicectl list devices --hide-headers --columns Identifier State 2>/dev/null | awk '/connected|available/ && !/unavailable/ {print $1; exit}')}
+    D=${4:-$(xcrun devicectl list devices 2>/dev/null | grep -E ' (connected|available)' | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -1)}
     xcrun devicectl device install app --device "${D:?connect and unlock the iPhone}" "$OUT/export/$BOARD_NAME.ipa";;
 esac
