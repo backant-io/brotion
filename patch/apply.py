@@ -206,13 +206,10 @@ def behaviour(server):
     edit('packages/frontend/apps/electron/src/main/updater/electron-updater.ts',
          ("const disabled = buildType === 'internal' || isDev;", "const disabled = Boolean(buildType) || isDev; // brand: off"))
 
-    # AFFiNE 0.27.5 for Mac crashes at quit: a hidden window destroys the windows inside its own close event.
-    # So: save and end the helper as before, and then leave without that code
-    edit('packages/frontend/apps/electron/src/main/cleanup.ts',
-         ("app.on('before-quit', () => {\n", "let leaving = false;\napp.on('before-quit', event => {\n  event.preventDefault();\n  if (leaving) return;\n  leaving = true;\n  setTimeout(() => app.exit(0), 600);\n"))
-    # No questions of macOS about the keychain. The sign-in is then in a file that only this macOS user can read
-    edit('packages/frontend/apps/electron/src/main/index.ts',
-         ("app.commandLine.appendSwitch('force-color-profile', 'srgb');", "app.commandLine.appendSwitch('force-color-profile', 'srgb');\napp.commandLine.appendSwitch('use-mock-keychain');"))
+    # AFFiNE 0.27.5 crashes when it closes a tab, changes the workspace or quits (Segmentation fault in MessagePort::Close):
+    # it closes two ports that it has already sent to other processes. They close by themselves when a page ends
+    edit('packages/frontend/apps/electron/src/main/helper-process.ts',
+         (re.compile(r"    return \(\) => \{\n      try \{\n        helperPort\.close\(\);\n        rendererPort\.close\(\);.*?\n    \};\n", re.S), '    return () => {};\n'))
 
     # No button to the news of AFFiNE
     edit(core + 'components/root-app-sidebar/updater-button.tsx', ('changelogUnread={appUpdater.changelogUnread}', 'changelogUnread={false}'))
