@@ -1,0 +1,83 @@
+// Our brand on what the AFFiNE server sends out. The server itself stays unchanged: its license is not the license of the app.
+//   mail (port 2525): the server gives its messages to this program, it gives them our design and sends them on.
+//                     It keeps no login: the server signs in here, and the same login goes to the real mail server.
+//   web  (port 3011): the head of /workspace/ pages: name of the tab, preview in a chat.
+import fs from 'node:fs';
+import http from 'node:http';
+import { pathToFileURL } from 'node:url';
+
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const words = (s, b) => s.replace(/One hyper-fused platform for wildly creative minds/g, '').replace(/AFFiNE (Cloud|Self-?hosted)/gi, b.name).replace(/AFFiNE/g, b.name);
+
+const LOOK = [
+  [/font-family:Inter, Arial, Helvetica, sans-serif/g, 'font-family:Cabin,Helvetica,Arial,sans-serif'],
+  [/font-size:20px;line-height:28px;font-weight:600;font-family:[^;]+;/g, "font-size:26px;line-height:31px;font-weight:600;font-family:'EB Garamond',Georgia,serif;"],
+  [/#1E96EB/gi, '#19191B'], [/#067df7/gi, '#354E81'], [/#141414/g, '#19191B'], [/#8e8d91/g, '#5F5C55'], [/border-radius:8px;border:1px solid rgba\(0,0,0,\.1\)/g, 'border-radius:6px;border:0'],
+];
+
+/** The message of the server without its head and foot, in our own page. A new form of the message still gets the words. */
+export function mailHtml(html, b) {
+  const logo = /<a href="https:\/\/affine\.pro"[^>]*><img alt="AFFiNE logo"[^>]*\/?><\/a><\/td><\/tr><\/tbody><\/table>/.exec(html);
+  const foot = html.search(/<table[^>]*background-color:#fafafa/);
+  const known = logo && foot > logo.index;
+  let body = known ? html.slice(logo.index + logo[0].length, foot).replace(/<\/td><\/tr><\/tbody><\/table>$/, '') : html;
+  for (const [a, c] of LOOK) body = body.replace(a, c);
+  body = words(body.replace(/<link rel="preload"[^>]*>/g, '').replace(/<img[^>]*(cdn|app)\.affine\.pro[^>]*>/g, '').replace(/https:\/\/(app\.)?affine\.pro/g, b.server), b);
+  if (!known) return body;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;background:#F6F5F1"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F5F1"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;text-align:left"><tr><td style="padding:0 0 22px;border-bottom:2px solid #19191B"><img src="cid:word" alt="${esc(b.company)}" width="210" style="display:block;width:210px;height:auto;border:0"></td></tr>
+<tr><td style="padding:0 0 28px">${body}</td></tr>
+<tr><td style="padding:16px 0 0;border-top:1px solid #A9A69D;font:400 13px/20px Cabin,Helvetica,Arial,sans-serif;color:#5F5C55"><a href="${b.server}" style="color:#5F5C55">${esc(b.name)}</a>, the board of ${esc(b.company)}. This message is automatic: nobody reads an answer to it.</td></tr></table></td></tr></table></body></html>`;
+}
+
+/** Only the head: the text of a page belongs to its writer. */
+export function pageHead(html, b) {
+  const i = html.indexOf('</head>');
+  if (i < 0) return html;
+  return html.slice(0, i).replace(/ \| AFFiNE/g, ` | ${b.name}`).replace(/(<title>|content=")AFFiNE("|<)/g, `$1${b.name}$2`).replace(/@AffineOfficial/g, '').replace(/https:\/\/affine\.pro\/og\.jpeg/g, `${b.server}/favicon-192.png`) + html.slice(i);
+}
+
+async function main() {
+  const { SMTPServer } = await import('smtp-server');
+  const { simpleParser } = await import('mailparser');
+  const { createTransport } = await import('nodemailer');
+  const b = { ...JSON.parse(fs.readFileSync('/face/brand.json', 'utf8')), server: process.env.SERVER };
+  const word = fs.readFileSync('/face/word.png');
+
+  new SMTPServer({
+    disabledCommands: ['STARTTLS'], allowInsecureAuth: true, size: 5e6,
+    onAuth: (a, _s, done) => done(null, { user: { user: a.username, pass: a.password } }),
+    onData: (stream, session, done) => {
+      simpleParser(stream).then(async m => {
+        const t = createTransport({ host: process.env.MAIL_HOST, port: Number(process.env.MAIL_PORT ?? 587), requireTLS: true, auth: session.user });
+        const { address } = m.from.value[0], html = m.html ? mailHtml(m.html, b) : undefined;
+        await t.sendMail({ envelope: { from: session.envelope.mailFrom.address, to: session.envelope.rcptTo.map(r => r.address) }, from: { name: b.name, address }, to: m.to.text, subject: words(m.subject ?? '', b), html, text: html ? undefined : words(m.text ?? '', b), messageId: m.messageId, attachments: html ? [{ filename: 'word.png', content: word, cid: 'word', contentDisposition: 'inline' }] : [] });
+        console.log('mail sent');
+        done();
+      }).catch(e => {
+        console.error('mail', e.responseCode ?? e.code ?? '', String(e.message).slice(0, 200));
+        // The server tries again later when the number starts with 4
+        done(Object.assign(new Error(String(e.message).slice(0, 200)), { responseCode: e.responseCode ?? 451 }));
+      });
+    },
+  }).on('error', e => console.error('smtp', e.message)).listen(2525);
+
+  http.createServer((q, s) => {
+    const { 'accept-encoding': _, ...headers } = q.headers;
+    const up = http.request({ host: 'app', port: 3010, path: q.url, method: q.method, headers }, r => {
+      if (!String(r.headers['content-type']).startsWith('text/html')) { s.writeHead(r.statusCode, r.headers); return void r.pipe(s); }
+      const parts = [];
+      r.on('data', d => parts.push(d)).on('end', () => {
+        const body = Buffer.from(pageHead(Buffer.concat(parts).toString('utf8'), b));
+        const { etag, 'content-length': _l, 'transfer-encoding': _t, ...h } = r.headers;
+        s.writeHead(r.statusCode, { ...h, 'content-length': body.length });
+        s.end(body);
+      });
+    });
+    up.on('error', () => { if (!s.headersSent) s.writeHead(502); s.end('The board starts. Try again in a moment.'); });
+    q.pipe(up);
+  }).listen(3011);
+  console.log('ready');
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) await main();

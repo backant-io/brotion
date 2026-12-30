@@ -4,3 +4,5 @@ __pycache__/
 node_modules/
 /dashboard/dev/data.json
 /dashboard/dev/out/
+relay/node_modules/
+deploy/face/node_modules/

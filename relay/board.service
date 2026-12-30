@@ -1,0 +1,28 @@
+[Unit]
+Description=Board relay for an AI co-worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=board
+Group=board
+SupplementaryGroups=employee
+ExecStart=/bin/sh -c 'BOARD_GID=$(getent group employee | cut -d: -f3) exec /usr/local/bin/node /opt/board/relay.mjs'
+Restart=always
+RestartSec=5
+RuntimeDirectory=board
+RuntimeDirectoryMode=0755
+StateDirectory=board
+Environment=HOME=/var/lib/board
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+MemoryMax=600M
+
+[Install]
+WantedBy=multi-user.target
