@@ -63,20 +63,28 @@ async function main() {
     },
   }).on('error', e => console.error('smtp', e.message)).listen(2525);
 
+  // A bad request must not stop the program: it also carries the mails
+  process.on('uncaughtException', e => console.error('error', e.code ?? '', String(e.message).slice(0, 200)));
   http.createServer((q, s) => {
-    const { 'accept-encoding': _, ...headers } = q.headers;
-    const up = http.request({ host: 'app', port: 3010, path: q.url, method: q.method, headers }, r => {
+    const bad = code => { if (!s.headersSent) s.writeHead(code, { 'content-type': 'text/plain' }); s.end(code === 502 ? 'The board starts. Try again in a moment.' : ''); };
+    if (q.method !== 'GET' && q.method !== 'HEAD') return bad(405);
+    const headers = {};
+    for (const k of ['host', 'cookie', 'user-agent', 'accept', 'accept-language', 'x-forwarded-for', 'x-forwarded-proto', 'cf-connecting-ip', 'if-none-match']) if (q.headers[k]) headers[k] = q.headers[k];
+    let up;
+    try { up = http.request({ host: 'app', port: 3010, path: q.url, method: q.method, headers }); } catch { return bad(400); }
+    up.setTimeout(30_000, () => up.destroy(new Error('timeout')));
+    up.on('error', () => bad(502)).on('response', r => {
+      r.on('error', () => bad(502));
       if (!String(r.headers['content-type']).startsWith('text/html')) { s.writeHead(r.statusCode, r.headers); return void r.pipe(s); }
       const parts = [];
       r.on('data', d => parts.push(d)).on('end', () => {
         const body = Buffer.from(pageHead(Buffer.concat(parts).toString('utf8'), b));
-        const { etag, 'content-length': _l, 'transfer-encoding': _t, ...h } = r.headers;
+        const { etag, connection, 'keep-alive': _k, 'content-length': _l, 'transfer-encoding': _t, ...h } = r.headers;
         s.writeHead(r.statusCode, { ...h, 'content-length': body.length });
-        s.end(body);
+        s.end(q.method === 'HEAD' ? undefined : body);
       });
     });
-    up.on('error', () => { if (!s.headersSent) s.writeHead(502); s.end('The board starts. Try again in a moment.'); });
-    q.pipe(up);
+    up.end();
   }).listen(3011);
   console.log('ready');
 }

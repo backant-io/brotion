@@ -4,7 +4,10 @@ test('an AI co-worker changes only the shared lists and its own pages', () => {
   assert.equal(refuse('update_database_row', { docId: 'tasks' }, ['tasks'], []), undefined);
   assert.equal(refuse('append_block', { docId: 'mine' }, ['tasks'], ['mine']), undefined);
   assert.match(refuse('append_block', { docId: 'plan' }, ['tasks'], ['mine']), /not change it/);
-  assert.match(refuse('append_block', {}, ['tasks'], []), /not change it/);
+  assert.match(refuse('append_block', {}, ['tasks'], []), /docId is missing/);
+  for (const t of ['create_doc', 'create_doc_from_markdown', 'instantiate_template_native']) { assert.match(refuse(t, { title: 'x', parentDocId: 'plan' }, ['tasks'], ['mine']), /not change it/); assert.equal(refuse(t, { title: 'x', folderId: 'f', parentDocId: 'mine' }, ['tasks'], ['mine']), undefined); }
+  assert.equal(refuse('append_block', { docId: 'mine', type: 'embed_linked_doc', pageId: 'plan' }, [], ['mine']), undefined);
+  assert.equal(refuse('instantiate_template_native', { templateDocId: 'plan', title: 'x' }, [], []), undefined);
   assert.equal(refuse('create_comment', { docId: 'plan' }, [], []), undefined);
 });
 test('no tool can delete, publish, read files or leave the workspace', () => {
