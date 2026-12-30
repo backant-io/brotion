@@ -1,7 +1,7 @@
 // node --test dashboard/model.test.ts
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dayOf, dueText, entriesOf, eventDays, groupRows, matches, monthDays, points, readRecipe, sortRows, timeGroup, toValue, type Db } from './model.ts';
+import { dayOf, dueText, entriesOf, eventDays, groupRows, matches, monthDays, moved, points, readRecipe, resized, sortRows, timeGroup, toValue, type Db } from './model.ts';
 
 const db: Db = { key: 'k', docId: 'd', name: 'Tasks', columns: [
   { id: '1', name: 'Status', type: 'select', options: [{ value: 'Ready' }, { value: 'Done' }] },
@@ -61,4 +61,13 @@ test('an all-day event is on its own day in each time zone of the reader', () =>
   if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
   assert.deepEqual(eventDays({ ...silvester, endAtUtc: '2027-01-02T23:00:00.000Z' }), ['2026-12-31', '2027-01-02']);
   assert.deepEqual(eventDays({ allDay: true, startAtUtc: '2027-01-05T00:00:00.000Z', endAtUtc: '2027-01-06T00:00:00.000Z', originalTimezone: null }), ['2027-01-05', '2027-01-05']);
+});
+
+test('a part keeps the height of its content until someone makes it smaller', () => {
+  const w = { type: 'view', from: 'Tasks', span: 6 }, start = { width: 600, height: 400 };
+  assert.deepEqual(resized(w, start, 205, 3, 100, 400), { type: 'view', from: 'Tasks', span: 8 });
+  assert.equal(resized(w, start, 0, -110, 100, 400).height, 300); // 290 goes to the next step of 20
+  assert.equal(resized({ ...w, height: 300 }, { width: 600, height: 300 }, 0, 200, 100, 400).height, undefined);
+  assert.equal(resized(w, start, -900, 0, 100, 400).span, 3);
+  assert.deepEqual(moved(['a', 'b', 'c'], 0, 2), ['b', 'c', 'a']);
 });

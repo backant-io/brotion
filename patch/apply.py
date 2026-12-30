@@ -255,28 +255,38 @@ def dashboard():
     """Our own part: a code block with the first line "# dashboard" is drawn as a live page."""
     ext = 'packages/frontend/core/src/blocksuite/view-extensions/'
     (AF / ext / 'dashboard').mkdir(exist_ok=True)
-    for f in ('affine.tsx', 'dashboard.tsx', 'model.ts', 'symbols.tsx', 'home.tsx', 'style.css'):
+    for f in ('affine.tsx', 'dashboard.tsx', 'model.ts', 'page.ts', 'symbols.tsx', 'home.tsx', 'style.css'):
         shutil.copyfile(ROOT / 'dashboard' / f, AF / ext / 'dashboard' / f)
     edit('packages/frontend/core/src/components/root-app-sidebar/index.tsx',
          ("import { WorkspaceNavigator } from '../workspace-selector';", "import { HomeLink } from '../../blocksuite/view-extensions/dashboard/home';\nimport { WorkspaceNavigator } from '../workspace-selector';"),
          ('        <AllDocsButton />\n', '        <HomeLink />\n        <AllDocsButton />\n'))
     edit(ext + 'code-block-preview/index.ts',
-         ("import { z } from 'zod';\n", "import { z } from 'zod';\n\nimport { dashboardEffects, dashboardPreview } from '../dashboard/affine';"),
+         ("import { z } from 'zod';\n", "import { z } from 'zod';\n\nimport { dashboardEffects, dashboardPreview, pagePreview } from '../dashboard/affine';"),
          ('    htmlPreviewEffects();\n', '    htmlPreviewEffects();\n    dashboardEffects();\n'),
-         ('    context.register(CodeBlockHtmlPreview);\n', '    context.register(CodeBlockHtmlPreview);\n    context.register(dashboardPreview(options?.framework));\n'))
-    # The mark of a dashboard is the first line "# dashboard" in a code block. It is not the language of the block:
+         ('  CodeBlockHtmlPreview,\n', ''),
+         ('    context.register(CodeBlockHtmlPreview);\n', "    context.register(pagePreview('html', options?.framework));\n    context.register(pagePreview('page', options?.framework));\n    context.register(dashboardPreview(options?.framework));\n"))
+    # AFFiNE sends each HTML preview to its own web server (affine.run). Ours is drawn here (dashboard/page.ts)
+    (AF / ext / 'code-block-preview/iframe-container.ts').write_text("""// brand: no outside server
+export function linkIframe(iframe: HTMLIFrameElement, html: string) {
+  iframe.setAttribute('sandbox', 'allow-scripts');
+  iframe.srcdoc = html;
+}
+""")
+    # The mark of a dashboard is the first line "# dashboard" in a code block (a designed page: "<!-- page -->"). It is not the language of the block:
     # AFFiNE deletes a language that it does not know, so each older app would break the page for all people
     code = 'blocksuite/affine/blocks/code/src/'
-    edit(code + 'code-preview-extension.ts', ('export type CodeBlockPreviewRenderer', """/** The language, or "dashboard" for a block with this word in its first line. */
-export const previewLang = (model: CodeBlockModel) =>
-  /^\\s*# dashboard\\b/.test(model.props.text.deltas$.value[0]?.insert ?? '')
-    ? 'dashboard'
-    : (model.props.language$.value ?? '');
+    edit(code + 'code-preview-extension.ts', ('export type CodeBlockPreviewRenderer', """/** The language, or "dashboard" or "page" for a block with this mark in its first line. */
+export const previewLang = (model: CodeBlockModel) => {
+  const mark = /^\\s*(?:# (dashboard)\\b|<!-- (page) -->)/.exec(
+    model.props.text.deltas$.value[0]?.insert ?? ''
+  );
+  return mark?.[1] ?? mark?.[2] ?? model.props.language$.value ?? '';
+};
 
 export type CodeBlockPreviewRenderer"""))
     edit(code + 'code-block.ts',
          ('import { CodeBlockPreviewIdentifier }', 'import { CodeBlockPreviewIdentifier, previewLang }'),
-         ('const modelPreview = !!this.model.props.preview$.value;', "const modelPreview = this.model.props.preview$.value ?? previewLang(this.model) === 'dashboard';"),
+         ('const modelPreview = !!this.model.props.preview$.value;', "const modelPreview = this.model.props.preview$.value ?? ['dashboard', 'page'].includes(previewLang(this.model));"),
          ("CodeBlockPreviewIdentifier(this.model.props.language ?? '')", 'CodeBlockPreviewIdentifier(previewLang(this.model))'))
     edit(code + 'code-toolbar/components/preview-button.ts',
          ('CodeBlockPreviewIdentifier }', 'CodeBlockPreviewIdentifier, previewLang }'),

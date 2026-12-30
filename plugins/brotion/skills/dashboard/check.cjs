@@ -7361,7 +7361,7 @@ function readRecipe(text) {
     const def = w && WIDGETS[w.type];
     if (!def) return void problems.push(`${at}: the type "${w?.type ?? ""}" does not exist. Use one of: ${Object.keys(WIDGETS).join(", ")}.`);
     for (const k of def.need) if (w[k] == null) problems.push(`${at} (${w.type}): the field "${k}" is missing.`);
-    for (const k of Object.keys(w)) if (!["type", "title", "span", ...def.need, ...def.can].includes(k)) problems.push(`${at} (${w.type}): the field "${k}" is not known.`);
+    for (const k of Object.keys(w)) if (!["type", "title", "span", "height", ...def.need, ...def.can].includes(k)) problems.push(`${at} (${w.type}): the field "${k}" is not known.`);
     if (def.need.every((k) => w[k] != null)) widgets.push({ ...w, span: Math.min(12, Math.max(3, Number(w.span) || def.span)) });
   });
   const colors = (Array.isArray(raw) ? {} : raw.colors) ?? {};

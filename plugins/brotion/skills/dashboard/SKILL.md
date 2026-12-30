@@ -30,7 +30,7 @@ widgets:
 ```
 
 - `from`: the title of the page that has the database. A page with more than one database: `Page title / Database title`. A database on the same page: its own title. The same page comes first.
-- `span`: width from 3 to 12. Parts that together have 12 are side by side.
+- `span`: width from 3 to 12. Parts that together have 12 are side by side. `height`: a fixed height in pixels, the rest scrolls. People change order and size with the mouse ("Arrange"), so do not put them back.
 - `where`: all lines must be true. `me` is the person who looks at the page. `not X`, a list `[A, B]` for "one of", `empty`.
 - Colors: sales, marketing, support, finance, people, dev, ops, legal. Symbols: the same names and office, energy, holding, book.
 
@@ -60,4 +60,4 @@ widgets:
 
 - Numbers come from databases. Never write a number into a text part when a database has it.
 - A person sees only what is in this workspace. Papers for fewer people go into a different workspace.
-- Comments in the recipe are lost when a person changes the page with "Change this page".
+- Comments in the recipe are lost when a person changes the page with "Arrange".

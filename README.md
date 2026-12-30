@@ -6,7 +6,7 @@ Brotion is a variation of [AFFiNE](https://github.com/toeverything/AFFiNE) Commu
 
 | Part | What it does |
 |---|---|
-| `plugins/brotion` | Claude plugin: reads and changes the board with your own account, with five skills |
+| `plugins/brotion` | Claude plugin: reads and changes the board with your own account, with six skills and one rule: papers go to the board |
 | `dashboard` | Live overview pages: tasks, calendar, decisions, charts and links on one page |
 | `brand` | Name, colours, fonts, word mark and app icon. Change these files for your own brand |
 | `patch/apply.py` | Puts the brand into an AFFiNE checkout |
@@ -30,6 +30,8 @@ widgets:
 
 People click, move and finish tasks on the page, and the changes go into the normal AFFiNE databases. Claude writes the same recipe and does not have to see the page. All parts and fields: [`plugins/brotion/skills/dashboard/SKILL.md`](plugins/brotion/skills/dashboard/SKILL.md). An AFFiNE without our patch shows the recipe as text.
 
+A code block with HTML and the first line `<!-- page -->` is a **designed page**: Claude writes simple HTML, and the page gets the fonts and colors of the brand, light and dark. It runs in a closed frame without a network, so it cannot read the board or the sign-in ([`dashboard/page.ts`](dashboard/page.ts)).
+
 The page with the title "Home" opens first. `cd dashboard && npm install && npm run dev` shows the parts with sample data, without AFFiNE. `npm test` tests the logic.
 
 **Google Calendar** is a function of the AFFiNE server. Make an OAuth client (type "Web application") in the Google Cloud Console, with the Google Calendar API on and the redirect address `https://board.example.com/api/calendar/oauth/callback`. Put its id and secret into `calendar.google` in `config/config.json`. Then each person connects a calendar in Settings, Integrations.
@@ -52,6 +54,7 @@ Then type `/plugin configure brotion@brotion` in Claude Code and enter the passw
 | Skill | For |
 |---|---|
 | `board` | Find, read and change pages, tasks and decisions. Claude uses it by itself |
+| `paper` | Write, change and design papers: "change the price in the plan" is on the board after one second. Claude uses it by itself |
 | `dashboard` | Make overview pages, area pages, projects and project templates |
 | `/brotion:week` | Weekly review: late tasks, this week, open decisions, numbers |
 | `/brotion:meeting-notes` | Notes of a talk become a page, tasks and decisions |

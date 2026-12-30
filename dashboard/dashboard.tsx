@@ -7,7 +7,7 @@ import { createContext, Fragment, type ReactNode, useContext, useEffect, useMemo
 import { parse as fromYaml, stringify as toYaml } from 'yaml';
 
 import {
-  at, between, COLORS, dateColumn, dayOf, type Db, dueText, type Entry, entriesOf, groupRows, iso, matches, monday, monthDays, plus, points, readRecipe,
+  at, between, COLORS, dateColumn, dayOf, type Db, dueText, type Entry, entriesOf, groupRows, iso, matches, monday, monthDays, moved, plus, points, readRecipe, resized,
   type Recipe, type Row, short, sortRows, toValue, type Value, type Where, type Widget, WIDGETS,
 } from './model';
 import { Mark, type SymbolName } from './symbols';
@@ -35,7 +35,7 @@ export type Api = {
   rename(title: string): void;
 };
 
-type Ctx = { api: Api; today: string; colors: Record<string, string>; edit: (db: Db, row: Row | null, cells?: Record<string, Value>) => void };
+type Ctx = { api: Api; today: string; colors: Record<string, string>; edit: (db: Db, row: Row | null, cells?: Record<string, Value>) => void; change?: () => void };
 const C = createContext<Ctx>(null as never);
 const useApi = () => {
   const c = useContext(C);
@@ -120,7 +120,7 @@ function PageTitle() {
 }
 
 function Hero({ w }: { w: Widget }) {
-  const { api, today, edit } = useApi();
+  const { api, today, edit, change } = useApi();
   const dates = useDb(w.dates), tasks = useDb(w.tasks), decisions = useDb(w.decisions);
   const next = dates ? entriesOf(dates, undefined, undefined, api.me).filter(e => e.day >= today).sort((a, b) => (a.day + (a.time ?? '99')).localeCompare(b.day + (b.time ?? '99'))).slice(0, 5) : [];
   const mine = tasks ? tasks.rows.filter(r => !isDone(r) && matches(r, tasks.columns.some(c => c.name === 'Owner') ? { Owner: 'me' } : {}, api.me)) : []; // a private list has no owners
@@ -145,6 +145,7 @@ function Hero({ w }: { w: Widget }) {
               {b.add || b.template !== undefined ? <PlusIcon /> : null}{b.label}
             </button>
           ))}
+          {change && <button type="button" className="bd-btn" onClick={change}><EditIcon />Arrange</button>}
         </div>
       </div>
       {next.length > 0 && (
@@ -706,8 +707,6 @@ function Editor({ w, i, all, save }: { w: Widget; i: number; all: Widget[]; save
     <div className="bd-editbar" contentEditable={false}>
       <span draggable className="bd-grip" title="Drag to move" onDragStart={e => { e.stopPropagation(); e.dataTransfer.setData('text/bd-widget', String(i)); }}><DragCursorIcon /></span>
       <b>{w.title ?? w.type}</b>
-      <button type="button" className="bd-btn" disabled={w.span! <= 3} onClick={() => swap({ ...w, span: w.span! - 1 })}>Narrower</button>
-      <button type="button" className="bd-btn" disabled={w.span! >= 12} onClick={() => swap({ ...w, span: w.span! + 1 })}>Wider</button>
       <button type="button" className="bd-icon" aria-label="Settings" title="Settings" aria-expanded={open} onClick={() => { setText(toYaml(w)); setBad(''); setOpen(!open); }}><SettingsIcon /></button>
       <button type="button" className="bd-icon" aria-label="Remove" title="Remove" onClick={() => save(all.filter((_, j) => j !== i))}><DeleteIcon /></button>
       {open && (
@@ -722,35 +721,62 @@ function Editor({ w, i, all, save }: { w: Widget; i: number; all: Widget[]; save
   );
 }
 
+/** One part of the page. In the change mode people move it with the bar and pull its corner. */
+function Part({ w, i, all, change, save }: { w: Widget; i: number; all: Widget[]; change: boolean; save: (l: Widget[]) => void }) {
+  const me = useRef<HTMLElement>(null), body = useRef<HTMLDivElement>(null);
+  const [over, setOver] = useState(false), [pull, setPull] = useState<Widget>();
+  const now = pull ?? w, Draw = DRAW[w.type];
+  const size = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const box = me.current!.getBoundingClientRect(), grid = me.current!.parentElement!, x = e.clientX, y = e.clientY;
+    const column = (grid.clientWidth + parseFloat(getComputedStyle(grid).columnGap)) / 12, start = { width: box.width, height: body.current!.offsetHeight }, content = body.current!.scrollHeight;
+    const at = (m: PointerEvent) => resized(w, start, m.clientX - x, m.clientY - y, column, content);
+    const handle = e.currentTarget;
+    const move = (m: PointerEvent) => setPull(at(m));
+    const end = (m: PointerEvent) => { stop(); const n = at(m); setPull(undefined); if (n.span !== w.span || n.height !== w.height) save(all.map((o, j) => (j === i ? n : o))); };
+    const stop = () => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', end); handle.removeEventListener('pointercancel', cancel); };
+    const cancel = () => { stop(); setPull(undefined); };
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', cancel);
+  };
+  const keys = (e: React.KeyboardEvent) => {
+    const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    save(all.map((o, j) => (j === i ? { ...w, span: Math.min(12, Math.max(3, w.span! + d)) } : o)));
+  };
+  return (
+    <section ref={me} className={`bd-w bd-w-${w.type} ${over ? 'bd-dropat' : ''}`} style={{ '--span': now.span } as React.CSSProperties}
+      onDragOver={e => { if (change && e.dataTransfer.types.includes('text/bd-widget')) { e.preventDefault(); setOver(true); } }}
+      onDragLeave={e => { if (!me.current!.contains(e.relatedTarget as Node)) setOver(false); }}
+      onDrop={e => { const from = e.dataTransfer.getData('text/bd-widget'); setOver(false); if (from === '') return; e.preventDefault(); if (Number(from) !== i) save(moved(all, Number(from), i)); }}>
+      {change && <Editor key={toYaml(w)} w={w} i={i} all={all} save={save} />}
+      <div ref={body} className={now.height ? 'bd-high' : undefined} style={now.height ? { height: now.height } : undefined}><Draw w={w} /></div>
+      {change && <button type="button" className="bd-corner" aria-label={`Size of ${w.title ?? w.type}: ${now.span} of 12 columns. Use the arrow keys`} title="Pull to change the size" onPointerDown={size} onKeyDown={keys} />}
+    </section>
+  );
+}
+
 export function Dashboard({ recipe, api, today = iso(new Date()) }: { recipe: string; api: Api; today?: string }) {
   const r: Recipe = useMemo(() => readRecipe(recipe), [recipe]);
   const [change, setChange] = useState(false);
   const [panel, setPanel] = useState<{ db: Db; row: Row | null; first?: Record<string, Value>; n: number }>();
-  const [drop, setDrop] = useState(-1);
   const save = (widgets: Widget[]) => api.save(toYaml({ ...(Object.keys(r.colors).length ? { colors: r.colors } : {}), widgets }, { lineWidth: 0 }));
-  const ctx = useMemo<Ctx>(() => ({ api, today, colors: r.colors, edit: (db, row, first) => setPanel({ db, row, first, n: Math.random() }) }), [api, today, r.colors]);
+  const ctx = useMemo<Ctx>(() => ({ api, today, colors: r.colors, edit: (db, row, first) => setPanel({ db, row, first, n: Math.random() }), change: api.readonly || change ? undefined : () => setChange(true) }), [api, today, r.colors, change]);
   return (
     <C.Provider value={ctx}>
       <div className={`bd ${change ? 'bd-changing' : ''}`}>
         {r.problems.length > 0 && <div className="bd-problems" role="alert"><WarningIcon /><ul>{r.problems.map(p => <li key={p}>{p}</li>)}</ul></div>}
         <div className="bd-main">
-          {r.widgets.map((w, i) => {
-            const Draw = DRAW[w.type];
-            return (
-              <section key={`${i}${w.type}`} className={`bd-w bd-w-${w.type} ${drop === i ? 'bd-dropat' : ''}`} style={{ '--span': w.span } as React.CSSProperties}
-                onDragOver={e => { if (change && e.dataTransfer.types.includes('text/bd-widget')) { e.preventDefault(); setDrop(i); } }}
-                onDrop={e => { const from = e.dataTransfer.getData('text/bd-widget'); setDrop(-1); if (from === '') return; e.preventDefault(); const l = [...r.widgets]; const [m] = l.splice(Number(from), 1); l.splice(i, 0, m); save(l); }}>
-                {change && <Editor key={toYaml(w)} w={w} i={i} all={r.widgets} save={save} />}
-                <Draw w={w} />
-              </section>
-            );
-          })}
+          {r.widgets.map((w, i) => <Part key={`${i}${w.type}`} w={w} i={i} all={r.widgets} change={change} save={save} />)}
         </div>
         {!api.readonly && (
-          <div className="bd-foot">
+          <div className={change ? 'bd-foot bd-foot-on' : 'bd-foot'}>
             {change && <select aria-label="Add a part" value="" onChange={e => { const t = e.target.value; if (t) save([...r.widgets, { type: t, ...START[t], span: WIDGETS[t].span }]); }}><option value="">Add a part</option>{Object.entries(WIDGETS).map(([k, d]) => <option key={k} value={k}>{k}: {d.help}</option>)}</select>}
             {change && <button type="button" className="bd-btn" onClick={() => api.code()}>All as text</button>}
-            <button type="button" className="bd-btn" onClick={() => setChange(!change)}>{change ? 'Finish' : <><EditIcon />Change this page</>}</button>
+            <button type="button" className={change ? 'bd-btn bd-go' : 'bd-btn'} onClick={() => setChange(!change)}>{change ? 'Finish' : <><EditIcon />Arrange this page</>}</button>
           </div>
         )}
         {panel && <Panel key={panel.n} db={panel.db} row={panel.row} first={panel.first} close={() => setPanel(undefined)} />}

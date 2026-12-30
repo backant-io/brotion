@@ -7,6 +7,15 @@ affine-code:has(brand-dashboard) .affine-code-block-container { padding: 0; back
 affine-code:has(brand-dashboard) .affine-code-block-preview { padding: 0; }
 brand-dashboard { display: block; }
 
+/* A designed page (page.ts): the same place for it, but the bar of the code block stays, so that people can go to the code */
+.affine-page-root-block-container:has(brand-page[wide]) { max-width: 1240px !important; padding-inline: clamp(16px, 4cqw, 56px) !important; }
+div:has(> [data-testid='page-editor-blank']):has(brand-page[wide][titled]) > :not(:has(brand-page)) { display: none; }
+affine-code:has(brand-page[wide]) .affine-code-block-container { padding: 0; background: none; border-radius: 0; }
+affine-code:has(brand-page[wide]) .affine-code-block-preview { padding: 0; }
+brand-page { display: block; position: relative; min-height: 80px; }
+brand-page iframe { display: block; width: 100%; height: 80px; border: 0; }
+brand-page iframe.wait { position: absolute; inset: 0 0 auto; visibility: hidden; }
+
 /* Dashboard. Colors come from the brand theme; each department has four steps: pale, mid, strong, deep. */
 .bd {
   --bd-paper: var(--affine-background-primary-color, #f6f5f1);
@@ -280,6 +289,9 @@ brand-dashboard { display: block; }
 .bd-editbar form { flex-basis: 100%; display: grid; gap: 10px; padding: 8px 4px; }
 .bd-editbar form > .bd-btn { justify-self: start; }
 .bd-editbar form textarea { font: 13px/1.5 'Source Code Pro', ui-monospace, monospace; }
+.bd-foot-on { position: sticky; bottom: 16px; z-index: 5; width: fit-content; margin-inline: auto 0; padding: 10px; border-radius: 10px; background: var(--bd-raised); border: 1px solid var(--bd-hair); box-shadow: 0 8px 30px #0002; }
+.bd-high { overflow: auto; overscroll-behavior: contain; }
+.bd-corner { position: absolute !important; right: -14px; bottom: -14px; width: 26px; height: 26px; cursor: nwse-resize !important; touch-action: none; border-radius: 4px; background: linear-gradient(135deg, transparent 50%, var(--bd-ink) 50% 58%, transparent 58% 70%, var(--bd-ink) 70% 78%, transparent 78%) !important; }
 .bd-grip { cursor: grab; font-size: 20px; display: grid; }
 .bd-changing .bd-w { outline: 1px dashed var(--bd-hair); outline-offset: 12px; }
 .bd-changing .bd-dropat { outline: 2px solid var(--bd-ink); }

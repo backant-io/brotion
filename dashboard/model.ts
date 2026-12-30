@@ -29,6 +29,20 @@ export const WIDGETS: Record<string, { need: string[]; can: string[]; span: numb
 
 const list = <T,>(v: T | T[] | undefined | null): T[] => (v == null ? [] : Array.isArray(v) ? v : [v]);
 
+/** Move one part to the place of another one. */
+export function moved<T>(all: T[], from: number, to: number): T[] {
+  const l = [...all], [m] = l.splice(from, 1);
+  l.splice(to, 0, m);
+  return l;
+}
+
+/** The size of a part after a pull at its corner: the width in steps of the 12 columns, the height in steps of 20 (nothing: as high as the content). */
+export function resized(w: Widget, start: { width: number; height: number }, dx: number, dy: number, column: number, content: number): Widget {
+  const { height: _, ...rest } = w, tall = Math.round((start.height + dy) / 20) * 20;
+  const span = Math.min(12, Math.max(3, Math.round((start.width + dx) / column)));
+  return { ...rest, type: w.type, span, ...(Math.abs(dy) < 10 ? (w.height ? { height: w.height } : {}) : tall < content ? { height: Math.max(120, tall) } : {}) };
+}
+
 /** Read a recipe. A mistake never hides the rest of the page: it becomes a sentence in `problems`. */
 export function readRecipe(text: string): Recipe {
   const problems: string[] = [];
@@ -46,7 +60,7 @@ export function readRecipe(text: string): Recipe {
     const def = w && WIDGETS[w.type];
     if (!def) return void problems.push(`${at}: the type "${w?.type ?? ''}" does not exist. Use one of: ${Object.keys(WIDGETS).join(', ')}.`);
     for (const k of def.need) if (w[k] == null) problems.push(`${at} (${w.type}): the field "${k}" is missing.`);
-    for (const k of Object.keys(w)) if (!['type', 'title', 'span', ...def.need, ...def.can].includes(k)) problems.push(`${at} (${w.type}): the field "${k}" is not known.`);
+    for (const k of Object.keys(w)) if (!['type', 'title', 'span', 'height', ...def.need, ...def.can].includes(k)) problems.push(`${at} (${w.type}): the field "${k}" is not known.`);
     if (def.need.every((k: string) => w[k] != null)) widgets.push({ ...w, span: Math.min(12, Math.max(3, Number(w.span) || def.span)) });
   });
   const colors = (Array.isArray(raw) ? {} : raw.colors) ?? {};
