@@ -30,7 +30,11 @@ export function openTerminals() {
     if (m.again) { clearTimeout(timer); timer = setTimeout(load, Math.min(1200 + tries++ * 1500, 15_000)); }
     if (m.close) history.back();
   };
+  // The bar of a phone takes the color of the page
+  const color = Object.assign(document.createElement('meta'), { name: 'theme-color', content: '#111113' });
+  document.head.prepend(color);
   const end = () => {
+    color.remove();
     clearTimeout(timer);
     window.removeEventListener('message', hear);
     window.removeEventListener('popstate', end);

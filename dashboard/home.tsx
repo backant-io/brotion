@@ -32,5 +32,7 @@ export const DevLink = () => {
   const ui = useServiceOptional(DesktopApiService)?.handler.ui as { hasDevView?: () => Promise<boolean>; openDevView?: () => Promise<void> } | undefined;
   const [here, setHere] = useState(false);
   useEffect(() => { (ui ? ui.hasDevView?.() : BUILD_CONFIG.isWeb ? hasTerminals() : undefined)?.then(setHere, () => {}); }, [ui]);
+  // The phone app opens the view from its icon
+  useEffect(() => { if (here && !ui) (window as unknown as { brotionTerminals?: () => void }).brotionTerminals = openTerminals; }, [here, ui]);
   return here ? <MenuItem icon={<CodeBlockIcon />} onClick={() => (ui ? void ui.openDevView?.() : openTerminals())}>Developer view</MenuItem> : null;
 };
