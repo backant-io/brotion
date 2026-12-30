@@ -1,7 +1,7 @@
 // node --test dashboard/model.test.ts
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dayOf, dueText, entriesOf, groupRows, matches, monthDays, points, readRecipe, sortRows, timeGroup, toValue, type Db } from './model.ts';
+import { dayOf, dueText, entriesOf, eventDays, groupRows, matches, monthDays, points, readRecipe, sortRows, timeGroup, toValue, type Db } from './model.ts';
 
 const db: Db = { key: 'k', docId: 'd', name: 'Tasks', columns: [
   { id: '1', name: 'Status', type: 'select', options: [{ value: 'Ready' }, { value: 'Done' }] },
@@ -52,4 +52,13 @@ test('a month has complete weeks from Monday', () => {
 });
 test('points skip rows without a number', () => {
   assert.deepEqual(points({ ...db, rows: [{ id: 'x', title: '', cells: { Due: toValue('2027-02-01'), V: 3 } }, { id: 'y', title: '', cells: { Due: toValue('2027-01-01'), V: 1 } }, { id: 'z', title: '', cells: { V: 9 } }] }, 'Due', 'V'), [['2027-01-01', 1], ['2027-02-01', 3]]);
+});
+
+test('an all-day event is on its own day in each time zone of the reader', () => {
+  const silvester = { allDay: true, startAtUtc: '2026-12-30T23:00:00.000Z', endAtUtc: '2026-12-31T23:00:00.000Z', originalTimezone: 'Europe/Berlin' };
+  const tz = process.env.TZ;
+  for (const zone of ['Europe/Berlin', 'UTC', 'America/New_York', 'Asia/Tokyo']) { process.env.TZ = zone; assert.deepEqual(eventDays(silvester), ['2026-12-31', '2026-12-31'], zone); }
+  if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+  assert.deepEqual(eventDays({ ...silvester, endAtUtc: '2027-01-02T23:00:00.000Z' }), ['2026-12-31', '2027-01-02']);
+  assert.deepEqual(eventDays({ allDay: true, startAtUtc: '2027-01-05T00:00:00.000Z', endAtUtc: '2027-01-06T00:00:00.000Z', originalTimezone: null }), ['2027-01-05', '2027-01-05']);
 });

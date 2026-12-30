@@ -20,7 +20,7 @@ import { Component, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { type Api, Dashboard, type Page } from './dashboard';
-import { type Db, type Entry, iso, plus, type Row, type Value } from './model';
+import { type Db, type Entry, eventDays, plus, type Row, type Value } from './model';
 
 type Open = { doc: Doc; release: () => void; ready: boolean };
 
@@ -201,11 +201,10 @@ class Board implements Api {
     const names = new Map([...c.accountCalendars$.value.values()].flat().map(x => [x.id, x.displayName ?? 'Google Calendar']));
     const colors = ['people', 'marketing', 'finance', 'support'];
     return (await c.revalidateEventsRange(dayjs(from), dayjs(to))).filter(e => on.includes(e.subscriptionId)).flatMap(e => {
-      const a = new Date(e.startAtUtc), z = new Date(new Date(e.endAtUtc).getTime() - 1); // the end is not part of the event
-      const first = e.allDay ? a.toISOString().slice(0, 10) : iso(a), last = e.allDay ? z.toISOString().slice(0, 10) : iso(z);
+      const [first, last] = eventDays(e);
       const out: Entry[] = [];
       for (let day = first; day === first || (day <= last && out.length < 62); day = plus(day, 1))
-        out.push({ id: e.id + day, title: e.title || 'Busy', day, time: e.allDay || day !== first ? undefined : dayjs(a).format('HH:mm'), source: names.get(e.subscriptionId) ?? 'Google Calendar', color: colors[on.indexOf(e.subscriptionId) % colors.length] });
+        out.push({ id: e.id + day, title: e.title || 'Busy', day, time: e.allDay || day !== first ? undefined : dayjs(e.startAtUtc).format('HH:mm'), source: names.get(e.subscriptionId) ?? 'Google Calendar', color: colors[on.indexOf(e.subscriptionId) % colors.length] });
       return out;
     });
   }
