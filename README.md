@@ -87,6 +87,8 @@ docker compose up -d
 
 Open `/admin` on the server **before** you make the address public: the first visitor makes the administrator account. Sign-up is off in `config.example.json`, so the administrator adds the other people.
 
+For email (invitations, new passwords), add `mailer` to `config/config.json` with `SMTP.host`, `SMTP.port`, `SMTP.username`, `SMTP.password` and `SMTP.sender`. Without it, "Invite members" shows success but sends nothing.
+
 `deploy/web.sh` puts new web files on a running server. `deploy/brotion-tunnel.service` runs a Cloudflare Tunnel, so no port of the server is open. `deploy/backup.sh` saves the database, the files and the key.
 
 ## Update to a new AFFiNE version
