@@ -74,7 +74,12 @@ security add-generic-password -U -s brotion-live -a posthog -w
 
 ## Developer view
 
-Window of the Mac app (Command Shift D) for people who use Rex. It shows which session of Claude Code works and which one waits for you, and draws the terminals that you choose on boards. The page of this window is a file of the app, and only this page can reach a terminal: a page of the board can open the window, but it cannot read or type there. No terminal goes over the server.
+For people who use the terminal app Rex on a Mac. It shows which session of Claude Code works and which one waits for you, and draws the terminals that you choose on boards. The terminals never go over the server of the board.
+
+- **Mac app:** Command Shift D, or "Developer view" in the sidebar.
+- **Browser on the same Mac:** run `devview/install-web.sh` one time. A small service then shows the same view at `http://brotion.localhost:8791`, and the sidebar of the board gets the link in this browser.
+
+A terminal is full access to the computer, so a page of the board can open the view, but it cannot read or type there. The service listens only on the Mac itself, answers only its own page, and only in a browser that you paired with a one-time code from this Mac (`~/.brotion-dev/open.sh`).
 
 ## AI co-workers
 

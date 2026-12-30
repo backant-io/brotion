@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 
-import { Rex, type Term } from './rex';
+import { Rex, type Term } from './rex.ts';
 
 const text = (v: unknown, max: number) => { if (typeof v !== 'string' || v.length > max) throw new Error('Wrong value'); return v; };
 const count = (v: unknown, max: number) => { if (!Number.isInteger(v) || (v as number) < 1 || (v as number) > max) throw new Error('Wrong value'); return v as number; };
