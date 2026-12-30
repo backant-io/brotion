@@ -1,0 +1,14 @@
+# dashboard
+colors: {Shop: ops}
+widgets:
+  - type: hero
+    title: page
+    color: ops
+    text: One sentence about the goal of this area.
+    buttons:
+      - {label: New task, add: Tasks}
+      - {label: Home, to: Home}
+  - {type: view, title: Tasks, from: Tasks, where: {Status: not Done, Business: Shop}, views: [list, board, timeline], color: Area, people: all, span: 7}
+  - {type: calendar, title: Dates, from: [{db: Dates, where: {Business: Shop}}], views: [agenda, month], span: 5}
+  - {type: decide, from: Decisions, where: {Status: Open, Business: Shop}}
+  - {type: papers, title: Papers, items: [{to: Plan, color: ops, text: What we do this year}]}

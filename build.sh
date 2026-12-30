@@ -12,6 +12,8 @@ cd "$AF"
 if [ "$(git describe --tags --exact-match 2>/dev/null)" != "v$V" ]; then git fetch -q --depth 1 origin tag "v$V"; git checkout -qf "v$V"; fi
 git checkout -qf . && git clean -fdq packages blocksuite tools
 corepack enable
+# The Mac app step of the last build leaves second copies of libraries here. With two copies of jotai the page stays empty
+find packages blocksuite tools -name node_modules -type d -prune -exec rm -rf {} +; rm -f node_modules/.yarn-state.yml
 NODE_ENV=development yarn install
 python3 "$HERE/patch/apply.py" . --server "$SERVER"
 

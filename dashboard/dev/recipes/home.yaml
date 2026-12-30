@@ -1,0 +1,16 @@
+# dashboard
+colors: {Shop: ops, Studio: sales}
+widgets:
+  - {type: hero, dates: Dates, tasks: Tasks, decisions: Decisions, buttons: [{label: New task, add: Tasks}, {label: New project, template: Project template}]}
+  - {type: view, title: Tasks, from: Tasks, where: {Status: not Done}, views: [list, board, month, timeline, table], color: Business, span: 7}
+  - {type: calendar, from: [{db: Dates}, {db: Tasks, where: {Status: not Done, Owner: me}}, google], span: 5}
+  - {type: decide, title: Decisions that wait, from: Decisions}
+  - type: doors
+    title: Our businesses
+    items:
+      - {title: Shop, to: Plan, color: ops, symbol: ops, text: What we sell, tasks: {from: Tasks, where: {Business: Shop}}, dates: {from: Dates, where: {Business: Shop}}, links: [Plan]}
+      - {title: Studio, to: Plan, color: sales, symbol: marketing, text: What we make, tasks: {from: Tasks, where: {Business: Studio}}, links: [Brand book]}
+  - {type: chart, title: Orders, unit: euro, span: 7, lines: [{label: Goal, as: goal, value: Numbers / Goals.Goal}, {label: Real, as: real, value: Numbers / Weekly.Orders}]}
+  - {type: numbers, title: Until the end of the month, span: 5, items: [{label: Orders, unit: euro, now: Numbers / Weekly.Orders, goal: Numbers / Goals.Goal}]}
+  - {type: papers, span: 8, items: [{to: Plan, color: sales, text: What we do this year}, {to: Brand book, color: marketing}]}
+  - {type: recent, span: 4}

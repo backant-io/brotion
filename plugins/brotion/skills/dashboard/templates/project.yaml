@@ -1,0 +1,12 @@
+# dashboard
+# On the same page, below: a database "Project tasks" with Status (Ready, In progress, Waiting, Done), Due, Owner
+widgets:
+  - type: hero
+    title: page
+    color: dev
+    text: Write one sentence here. What is different when this project is finished?
+    buttons:
+      - {label: New task, add: Project tasks}
+      - {label: Home, to: Home}
+  - {type: view, title: Tasks, from: Project tasks, where: {Status: not Done}, views: [board, list, month, timeline], people: all, span: 8}
+  - {type: text, title: Good to know, span: 4, color: dev, text: "**Goal:** one number and one date\n\n**Who decides:** one name\n\n**Not in this project:** what we do not do"}

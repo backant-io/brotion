@@ -39,6 +39,7 @@ When a decision is made: write it in Answer and change Status to `Decided`. Then
 
 ## Pages with text
 
+- A code block with the first line `# dashboard` is a live page. Use the skill `dashboard` to make or change it. Finish a task or a decision in its database, not in the recipe.
 - Small change: `find_blocks`, then `edit_block_text` or `patch_doc_markdown`. Preview first and send the `revision` as `expectedRevision`.
 - `replace_doc_with_markdown` replaces everything on the page: attachments, pictures, databases and comments are lost. Use it only on a page that has none of them.
 - Before a large change: `create_doc_snapshot`.

@@ -238,6 +238,38 @@ def behaviour(server):
          ('ArrowRightSmallIcon, ', ''))
 
 
+def dashboard():
+    """Our own part: a code block with the first line "# dashboard" is drawn as a live page."""
+    ext = 'packages/frontend/core/src/blocksuite/view-extensions/'
+    (AF / ext / 'dashboard').mkdir(exist_ok=True)
+    for f in ('affine.tsx', 'dashboard.tsx', 'model.ts', 'symbols.tsx', 'home.tsx', 'style.css'):
+        shutil.copyfile(ROOT / 'dashboard' / f, AF / ext / 'dashboard' / f)
+    edit('packages/frontend/core/src/components/root-app-sidebar/index.tsx',
+         ("import { WorkspaceNavigator } from '../workspace-selector';", "import { HomeLink } from '../../blocksuite/view-extensions/dashboard/home';\nimport { WorkspaceNavigator } from '../workspace-selector';"),
+         ('        <AllDocsButton />\n', '        <HomeLink />\n        <AllDocsButton />\n'))
+    edit(ext + 'code-block-preview/index.ts',
+         ("import { z } from 'zod';\n", "import { z } from 'zod';\n\nimport { dashboardEffects, dashboardPreview } from '../dashboard/affine';"),
+         ('    htmlPreviewEffects();\n', '    htmlPreviewEffects();\n    dashboardEffects();\n'),
+         ('    context.register(CodeBlockHtmlPreview);\n', '    context.register(CodeBlockHtmlPreview);\n    context.register(dashboardPreview(options?.framework));\n'))
+    # The mark of a dashboard is the first line "# dashboard" in a code block. It is not the language of the block:
+    # AFFiNE deletes a language that it does not know, so each older app would break the page for all people
+    code = 'blocksuite/affine/blocks/code/src/'
+    edit(code + 'code-preview-extension.ts', ('export type CodeBlockPreviewRenderer', """/** The language, or "dashboard" for a block with this word in its first line. */
+export const previewLang = (model: CodeBlockModel) =>
+  /^\\s*# dashboard\\b/.test(model.props.text.deltas$.value[0]?.insert ?? '')
+    ? 'dashboard'
+    : (model.props.language$.value ?? '');
+
+export type CodeBlockPreviewRenderer"""))
+    edit(code + 'code-block.ts',
+         ('import { CodeBlockPreviewIdentifier }', 'import { CodeBlockPreviewIdentifier, previewLang }'),
+         ('const modelPreview = !!this.model.props.preview$.value;', "const modelPreview = this.model.props.preview$.value ?? previewLang(this.model) === 'dashboard';"),
+         ("CodeBlockPreviewIdentifier(this.model.props.language ?? '')", 'CodeBlockPreviewIdentifier(previewLang(this.model))'))
+    edit(code + 'code-toolbar/components/preview-button.ts',
+         ('CodeBlockPreviewIdentifier }', 'CodeBlockPreviewIdentifier, previewLang }'),
+         ("const lang = this.blockComponent.model.props.language$.value ?? '';", 'const lang = previewLang(this.blockComponent.model);'))
+
+
 def desktop():
     app = 'packages/frontend/apps/electron/'
     edit(app + 'scripts/make-env.ts',
@@ -271,7 +303,7 @@ if __name__ == '__main__':
         sys.exit('STOP: --server must be like https://board.example.com')
     if subprocess.run(['git', 'status', '--porcelain', '-uno'], cwd=AF, capture_output=True, text=True).stdout:
         sys.exit('STOP: the AFFiNE folder has changes. Run: git checkout -f && git clean -fd packages blocksuite tools')
-    behaviour(a.server), look(), desktop(), translations(), fixed_texts()
+    behaviour(a.server), look(), dashboard(), desktop(), translations(), fixed_texts()
     rest = left_over()
     print('\n'.join(rest))
     print(f'{NAME}: branded. Places with the old name: {len(rest)}')
