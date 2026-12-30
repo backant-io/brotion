@@ -1,0 +1,11 @@
+{
+  "server": "https://board.example.com",
+  "email": "you@example.com",
+  "keychain": "brotion",
+  "workspace": "WORKSPACE_ID",
+  "pages": { "sites": ["DOC_ID", "DATABASE_ID"], "days": ["DOC_ID", "DATABASE_ID"], "pulls": ["DOC_ID", "DATABASE_ID"], "repos": ["DOC_ID", "DATABASE_ID"] },
+  "charts": ["example.com"],
+  "sites": [{ "domain": "example.com", "business": "Shop" }, { "domain": "new.example.com", "business": "Shop", "planned": true }],
+  "github": { "org": "example", "repos": [{ "name": "shop", "product": "Shop" }] },
+  "posthog": { "host": "https://eu.posthog.com", "projects": [12345], "leads": ["lead_form_sent"] }
+}

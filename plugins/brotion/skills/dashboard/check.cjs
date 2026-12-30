@@ -7334,7 +7334,7 @@ var import_yaml = __toESM(require_dist(), 1);
 var COLORS = ["sales", "marketing", "support", "finance", "people", "dev", "ops", "legal"];
 var WIDGETS = {
   hero: { need: [], can: ["title", "text", "color", "dates", "tasks", "decisions", "buttons"], span: 12, help: "Date of today (or title: page for the name of the page), a sentence with the state, the next dates and buttons" },
-  view: { need: ["from"], can: ["views", "where", "group", "sort", "date", "fields", "color", "limit", "people"], span: 12, help: "Live view of a database: list, board, calendar, timeline, gallery, table" },
+  view: { need: ["from"], can: ["views", "where", "group", "sort", "date", "fields", "color", "limit", "people", "late"], span: 12, help: "Live view of a database: list, board, calendar, timeline, gallery, table" },
   calendar: { need: ["from"], can: ["views", "color"], span: 6, help: "One calendar from more databases, with Google Calendar" },
   decide: { need: ["from"], can: ["where", "limit"], span: 12, help: "Open decisions with the advice and one click to decide" },
   numbers: { need: ["items"], can: [], span: 12, help: "Large numbers, each with its goal" },
@@ -7361,12 +7361,14 @@ function readRecipe(text) {
     const def = w && WIDGETS[w.type];
     if (!def) return void problems.push(`${at}: the type "${w?.type ?? ""}" does not exist. Use one of: ${Object.keys(WIDGETS).join(", ")}.`);
     for (const k of def.need) if (w[k] == null) problems.push(`${at} (${w.type}): the field "${k}" is missing.`);
-    for (const k of Object.keys(w)) if (!["type", "title", "span", ...def.need, ...def.can].includes(k)) problems.push(`${at} (${w.type}): the field "${k}" is not known.`);
+    for (const k of Object.keys(w)) if (!["type", "title", "span", "height", ...def.need, ...def.can].includes(k)) problems.push(`${at} (${w.type}): the field "${k}" is not known.`);
     if (def.need.every((k) => w[k] != null)) widgets.push({ ...w, span: Math.min(12, Math.max(3, Number(w.span) || def.span)) });
   });
   const colors = (Array.isArray(raw) ? {} : raw.colors) ?? {};
   for (const [k, v] of Object.entries(colors)) if (!COLORS.includes(v)) problems.push(`colors: "${v}" for "${k}" is not a color. Use one of: ${COLORS.join(", ")}.`);
-  return { colors, widgets, problems };
+  const tables = Array.isArray(raw) ? void 0 : raw.tables;
+  if (tables !== void 0 && tables !== "hidden") problems.push('tables: the only value is "hidden".');
+  return { colors, ...tables === "hidden" ? { tables } : {}, widgets, problems };
 }
 
 // dev/check.ts

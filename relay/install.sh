@@ -12,7 +12,7 @@ chown root:board /etc/board/config.new; chmod 0640 /etc/board/config.new; mv /et
 umask 022
 install -m 0644 "$HERE"/{relay.mjs,package.json,package-lock.json} /opt/board/; install -m 0755 "$HERE/board.mjs" /opt/board/board.mjs
 D="$HERE/../plugins/brotion/skills/dashboard"
-cp -r "$D/check.cjs" "$D/templates" /opt/board/docs/; cp "$D/SKILL.md" /opt/board/docs/dashboards.md
+cp -r "$D/check.cjs" "$D/templates" /opt/board/docs/; cp "$D/SKILL.md" /opt/board/docs/dashboards.md; cp "$D/../paper/SKILL.md" /opt/board/docs/papers.md
 (cd /opt/board && npm ci --omit=dev --ignore-scripts --no-fund --no-audit --silent)
 ln -sfn /opt/board/board.mjs /usr/local/bin/board
 sed "s/SupplementaryGroups=employee/SupplementaryGroups=$G/; s/getent group employee/getent group $G/" "$HERE/board.service" > /etc/systemd/system/board.service

@@ -6,11 +6,13 @@ Brotion is a variation of [AFFiNE](https://github.com/toeverything/AFFiNE) Commu
 
 | Part | What it does |
 |---|---|
-| `plugins/brotion` | Claude plugin: reads and changes the board with your own account, with five skills |
+| `plugins/brotion` | Claude plugin: reads and changes the board with your own account, with six skills and one rule: papers go to the board |
 | `dashboard` | Live overview pages: tasks, calendar, decisions, charts and links on one page |
 | `brand` | Name, colours, fonts, word mark and app icon. Change these files for your own brand |
 | `patch/apply.py` | Puts the brand into an AFFiNE checkout |
 | `build.sh`, `mac-sign.sh` | Build the web files and the Mac app |
+| `devview` | Mac app: a window with all your terminals from the terminal app Rex, each in its own tile. They stay on your Mac |
+| `live` | Live numbers: a small job writes GitHub, the state of your websites and PostHog into databases of the board |
 | `relay` | Access for AI co-workers: the command `board` without a password on their side |
 | `deploy` | Server setup with Docker, Cloudflare Tunnel and a backup each night |
 
@@ -29,6 +31,8 @@ widgets:
 ```
 
 People click, move and finish tasks on the page, and the changes go into the normal AFFiNE databases. Claude writes the same recipe and does not have to see the page. All parts and fields: [`plugins/brotion/skills/dashboard/SKILL.md`](plugins/brotion/skills/dashboard/SKILL.md). An AFFiNE without our patch shows the recipe as text.
+
+A code block with HTML and the first line `<!-- page -->` is a **designed page**: Claude writes simple HTML, and the page gets the fonts and colors of the brand, light and dark. It runs in a closed frame without a network, so it cannot read the board or the sign-in ([`dashboard/page.ts`](dashboard/page.ts)).
 
 The page with the title "Home" opens first. `cd dashboard && npm install && npm run dev` shows the parts with sample data, without AFFiNE. `npm test` tests the logic.
 
@@ -52,12 +56,25 @@ Then type `/plugin configure brotion@brotion` in Claude Code and enter the passw
 | Skill | For |
 |---|---|
 | `board` | Find, read and change pages, tasks and decisions. Claude uses it by itself |
+| `paper` | Write, change and design papers: "change the price in the plan" is on the board after one second. Claude uses it by itself |
 | `dashboard` | Make overview pages, area pages, projects and project templates |
 | `/brotion:week` | Weekly review: late tasks, this week, open decisions, numbers |
 | `/brotion:meeting-notes` | Notes of a talk become a page, tasks and decisions |
 | `/brotion:new-board` | Makes the operations board in an empty workspace |
 
 The plugin starts [affine-mcp-server](https://github.com/DAWNCR0W/affine-mcp-server) 3.21.0 (MIT) on your computer. Claude can attach files only from the upload folder, so make a new folder for it. Tools that delete for ever or publish a page on the internet are off. You can turn them on in `plugins/brotion/.claude-plugin/plugin.json`.
+
+## Live numbers
+
+`live/live.mjs` reads open pull requests and repos from GitHub, asks each website if it answers, and reads visitors and leads from PostHog. It writes only what has changed. Copy `live/config.example.json` to `~/.config/brotion-live/config.json`, make the databases that it names, and run `live/install-mac.sh`: then it runs each 10 minutes. The PostHog key (a personal API key with read rights for queries) stays in the keychain:
+
+```bash
+security add-generic-password -U -s brotion-live -a posthog -w
+```
+
+## Developer view
+
+Window of the Mac app (Command Shift D) for people who use Rex. It shows which session of Claude Code works and which one waits for you, and draws the terminals that you choose on boards. The page of this window is a file of the app, and only this page can reach a terminal: a page of the board can open the window, but it cannot read or type there. No terminal goes over the server.
 
 ## AI co-workers
 
@@ -89,7 +106,7 @@ This branch has a neutral brand, so you can use it directly.
 3. Sign the Mac app on a Mac with your own Apple Developer ID:
 
    ```bash
-   ./mac-sign.sh dist/Brotion.app "Developer ID Application: NAME (TEAM)" NOTARY_PROFILE dist
+   ./mac-sign.sh dist/Brotion.app "Developer ID Application: NAME (TEAM)" NOTARY_PROFILE dist   # raise the number in RELEASE first
    ```
 
 ## Run the server
@@ -113,7 +130,7 @@ For email (invitations, new passwords), add `mailer` to `config/config.json` wit
 
 Change the version in `VERSION` and in `deploy/compose.yml`, put the checksum of the new Mac zip file from the AFFiNE release page into `patch/affine-macos-arm64.zip.sha256`, and run `build.sh`. `patch/apply.py` stops with the name of the file when AFFiNE has changed a place that we patch. Correct that edit and run it again. Web files and server must have the same version.
 
-What the patch changes besides the look: the apps talk only to your server, no use data goes to AFFiNE, the Mac app does not update itself from AFFiNE, and the AI button is off because Claude does this work.
+What the patch changes besides the look: the apps talk only to your server, no use data goes to AFFiNE, the Mac app gets its updates from your server and not from AFFiNE, and the AI button is off because Claude does this work.
 
 ## Licenses
 

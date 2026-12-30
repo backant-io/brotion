@@ -6,3 +6,4 @@ node_modules/
 /dashboard/dev/out/
 relay/node_modules/
 deploy/face/node_modules/
+/devview/dist/

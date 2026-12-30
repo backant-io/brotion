@@ -46,6 +46,10 @@ Your own plan stays in `emp`. The board has the tasks that the company must see.
 - Read the page back, and give its address in your report.
 - Never put a password, a key or data of customers on the board.
 
+## A designed page
+
+For a report, a proposal or an overview that people look at, write a designed page: `create_doc_from_markdown` with one code block of the language `html` and the first line `<!-- page -->`. Read `/opt/board/docs/papers.md`, part "Designed page". Colors, fonts and the dark mode are right without your work.
+
 ## Overviews, projects and other pages that look good
 
 You do not see the page, and you do not have to. You write a short text, and Brotion draws it in the design of the company: head, task lists, calendar, chart, links and covers. Read `/opt/board/docs/dashboards.md` first. The folder `/opt/board/docs/templates` has ready files for an area and for a project.

@@ -1,11 +1,28 @@
 /* A page with a dashboard uses the full width, and the code block around it is not visible */
 .affine-page-root-block-container:has(brand-dashboard) { max-width: 1480px !important; padding-inline: clamp(16px, 4cqw, 56px) !important; }
+/* The scroll area of AFFiNE grows with a wide table. Then the page is wider than the window */
+.affine-page-viewport > div:has(brand-dashboard, brand-page[wide]) { display: block !important; min-width: 0 !important; }
+.affine-note-block-container:has(.bd-tables-off) affine-database { display: none; }
 /* The head of the dashboard is the title. The text view shows the normal title and properties again */
 div:has(> [data-testid='page-editor-blank']):has(brand-dashboard .bd-hero) > :not(:has(brand-dashboard)) { display: none; }
 affine-code:has(brand-dashboard) > .blocksuite-portal { display: none; }
 affine-code:has(brand-dashboard) .affine-code-block-container { padding: 0; background: none; border-radius: 0; }
 affine-code:has(brand-dashboard) .affine-code-block-preview { padding: 0; }
 brand-dashboard { display: block; }
+
+/* A designed page (page.ts): the same place for it, but the bar of the code block stays, so that people can go to the code */
+.affine-page-root-block-container:has(brand-page[wide]) { max-width: 1240px !important; padding-inline: clamp(16px, 4cqw, 56px) !important; }
+div:has(> [data-testid='page-editor-blank']):has(brand-page[wide][titled]) > :not(:has(brand-page)) { display: none; }
+affine-code:has(brand-page[wide]) .affine-code-block-container { padding: 0; background: none; border-radius: 0; }
+affine-code:has(brand-page[wide]) .affine-code-block-preview { padding: 0; }
+brand-page { display: block; position: relative; min-height: 80px; }
+brand-page iframe { display: block; width: 100%; height: 80px; border: 0; }
+brand-page form { position: sticky; top: 12px; z-index: 3; height: 0; display: flex; justify-content: center; align-items: start; }
+brand-page form > * { background: var(--affine-background-overlay-panel-color, #fbfaf7); color: var(--affine-text-primary-color, #19191b); border: 1px solid #0003; padding: 9px 14px; font: 400 15px/1.3 var(--affine-font-family, 'Cabin', sans-serif); margin-left: -1px; white-space: nowrap; }
+brand-page form > button { cursor: pointer; font-weight: 700; }
+brand-page form > button:disabled { color: var(--affine-text-secondary-color, #5f5c55); cursor: default; }
+brand-page form small { opacity: .75; }
+brand-page iframe.wait { position: absolute; inset: 0 0 auto; visibility: hidden; }
 
 /* Dashboard. Colors come from the brand theme; each department has four steps: pale, mid, strong, deep. */
 .bd {
@@ -204,6 +221,7 @@ brand-dashboard { display: block; }
 .bd-line-goal path, .bd-line-likely path, .bd-line-real path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke: var(--bd-line-goal, #827f76); }
 .bd-line-likely path { stroke-dasharray: 3 5; stroke-linecap: round; }
 .bd-line-real path { stroke: var(--bd-ink); stroke-width: 3; }
+.bd-line-plain path { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke: var(--mid); }
 .bd-line-real circle { fill: var(--bd-ink); stroke: var(--bd-paper); stroke-width: 2; }
 .bd-tip { position: absolute; top: 8px; pointer-events: none; background: var(--bd-raised); border: 1px solid var(--bd-hair); border-radius: 6px; padding: 8px 12px; font-size: 14px; min-width: 150px; }
 .bd-tip time { color: var(--bd-soft); }
@@ -280,6 +298,9 @@ brand-dashboard { display: block; }
 .bd-editbar form { flex-basis: 100%; display: grid; gap: 10px; padding: 8px 4px; }
 .bd-editbar form > .bd-btn { justify-self: start; }
 .bd-editbar form textarea { font: 13px/1.5 'Source Code Pro', ui-monospace, monospace; }
+.bd-foot-on { position: sticky; bottom: 16px; z-index: 5; width: fit-content; margin-inline: auto 0; padding: 10px; border-radius: 10px; background: var(--bd-raised); border: 1px solid var(--bd-hair); box-shadow: 0 8px 30px #0002; }
+.bd-high { overflow: auto; overscroll-behavior: contain; }
+.bd-corner { position: absolute !important; right: -14px; bottom: -14px; width: 26px; height: 26px; cursor: nwse-resize !important; touch-action: none; border-radius: 4px; background: linear-gradient(135deg, transparent 50%, var(--bd-ink) 50% 58%, transparent 58% 70%, var(--bd-ink) 70% 78%, transparent 78%) !important; }
 .bd-grip { cursor: grab; font-size: 20px; display: grid; }
 .bd-changing .bd-w { outline: 1px dashed var(--bd-hair); outline-offset: 12px; }
 .bd-changing .bd-dropat { outline: 2px solid var(--bd-ink); }

@@ -21,6 +21,7 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import { type Api, Dashboard, type Page } from './dashboard';
 import { type Db, type Entry, eventDays, plus, type Row, type Value } from './model';
+import { BrandPage } from './page';
 
 type Open = { doc: Doc; release: () => void; ready: boolean };
 
@@ -267,7 +268,27 @@ class DashboardPreview extends HTMLElement {
   }
 }
 
-export const dashboardEffects = () => { if (!customElements.get('brand-dashboard')) customElements.define('brand-dashboard', DashboardPreview); };
+export const dashboardEffects = () => {
+  if (!customElements.get('brand-dashboard')) customElements.define('brand-dashboard', DashboardPreview);
+  if (!customElements.get('brand-page')) customElements.define('brand-page', BrandPage);
+};
+
+/** "page" is a designed page (first line "<!-- page -->"). "html" is a small piece of HTML in a text: the same frame, but it looks like a code block. */
+export const pagePreview = (lang: 'page' | 'html', framework?: FrameworkProvider) =>
+  CodeBlockPreviewExtension(lang, model => {
+    const text = model.props.text.yText;
+    const host = {
+      text: () => text.toString(),
+      watch: (run: () => void) => { text.observe(run); return () => text.unobserve(run); },
+      open: (href: string) => {
+        if (/^https?:/.test(href)) return framework?.get(UrlService).openPopupWindow(href);
+        const name = decodeURIComponent(href.replace(/^page:/, '')), docs = framework?.get(DocsService).list.docs$.value ?? [];
+        const doc = docs.find(d => d.id === name) ?? docs.find(d => d.title$.value === name && !d.trash$.value);
+        if (href.startsWith('page:') && doc) framework?.get(WorkbenchService).workbench.openDoc(doc.id);
+      },
+    };
+    return html`<brand-page ?wide=${lang === 'page'} .host=${host}></brand-page>`;
+  });
 
 export const dashboardPreview = (framework?: FrameworkProvider) =>
   CodeBlockPreviewExtension('dashboard', model => (framework ? html`<brand-dashboard .framework=${framework} .model=${model}></brand-dashboard>` : null));
