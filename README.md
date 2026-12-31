@@ -146,7 +146,7 @@ For email (invitations, new passwords), add `mailer` to `config/config.json` wit
 
 ## Updates of the Mac app
 
-The app looks for a new version on your server after the start and then each 10 minutes, and loads it by itself. When it is ready, a card at the bottom of the window has the button "Update now". People can also look by hand: menu Brotion, "Check for Updates…", or Settings, About. To publish: raise the number in `RELEASE`, run `build.sh` and `mac-sign.sh`, and put the three files into `/download`, `latest-mac.yml` as the last one.
+The app looks for a new version on your server after the start and then each 10 minutes, and loads it by itself. When it is ready, a card at the bottom of the window has the button "Update now". People can also look by hand: menu Brotion, "Check for Updates…", or Settings, About. To publish: raise the number in `RELEASE`, run `build.sh` and `mac-sign.sh`, run `mac-update-test.sh` (it clicks the update in a copy of the app), and put the three files into `/download`, `latest-mac.yml` as the last one.
 
 The phone app shows the pages of the server, so it is always new. Only the frame around them comes with TestFlight.
 

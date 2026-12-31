@@ -218,6 +218,8 @@ def behaviour(server):
     # The app says "update ready" only one time. A window that opens later asks for it (UpdateCard in dashboard/home.tsx)
     up = 'packages/frontend/apps/electron/src/main/updater/'
     edit(up + 'electron-updater.ts', ('let downloading = false;\n', 'let downloading = false;\nlet ready: string | null = null;\n/** The version that is loaded and waits for a restart. */\nexport const readyVersion = () => ready;\n'),
+         # A second download of a waiting update deletes the first copy (Squirrel), and a click on "Update now" at that moment installs nothing
+         ('if (disabled || downloading) {', 'if (disabled || downloading || ready) {'),
          ("  autoUpdater.on('update-downloaded', e => {\n    downloading = false;\n", "  autoUpdater.on('update-downloaded', e => {\n    downloading = false;\n    ready = e.version;\n"))
     edit(up + 'index.ts', ('  checkForUpdates: async () => {\n', '  ready: async () => readyVersion(),\n  checkForUpdates: async () => {\n'), ('  checkForUpdates,\n', '  checkForUpdates,\n  readyVersion,\n'))
     # The menu gives an answer, and it is in the first menu, where people of a Mac look for it
