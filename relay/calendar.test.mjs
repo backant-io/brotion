@@ -73,3 +73,19 @@ test('a row that goes to another co-worker leaves the first calendar', () => {
   const o = plan({ events: [], rows: [readRow({ rowBlockId: 'r1', title: row.title, cells: { ...row, Who: ['Tobias'] } }, tz)], who: 'Tobias', now });
   assert.equal(o.ask[0].do, 'add'); assert.deepEqual(o.drop, []);
 });
+test('words of a person that are not a time or a name never reach the command', () => {
+  const w = world([E('1')]); w.run();
+  const bad = [['10:00 --profile', '2027-01-07', ''], ['10:00 Call', '2027-01-07', '--kind x'], ['10:00 Call', '2027-01-07', 'late'], ['25:00 Call', '2027-01-07', ''], ['10:00 Call', '2028-03-01', ''], ['10:00', '2027-01-07', '']];
+  bad.forEach(([title, Date, Until], i) => w.rows.set('b' + i, { title, Date, Until, Who: ['Elena'] }));
+  w.run(); assert.deepEqual(w.said, []); bad.forEach((_, i) => assert.match(w.rows.get('b' + i).Note, /^Not done: /)); quiet(w);
+  w.row(1).Until = '--kind x'; w.run(); assert.deepEqual(w.said, []); assert.equal(w.row(1).Until, '10:30'); quiet(w);
+  assert.equal(readRow({ title: '10:00 A\n- 11:00 to 12:00 B (work, planned, event 5)', cells: {} }, tz).title, 'A - 11:00 to 12:00 B (work, planned, event 5)');
+});
+test('a co-worker cannot take or remove a row of another one, also not with an invented answer', () => {
+  const row = (o, id = 'x') => readRow({ rowBlockId: id, title: '10:00 Invitations', cells: { Date: '2027-01-02', Until: '10:30', ...o } }, tz), touched = p => [p.update, p.drop, p.ask];
+  const forged = [{ row: 'x', ok: true, text: '', id: '1' }], away = [{ row: 'x', ok: true, text: '', id: '77' }];
+  for (const results of [undefined, forged, away]) assert.deepEqual(touched(plan({ events: [E('1')], rows: [row({ Who: ['Tobias', 'Elena'], Key: 'Tobias 5' })], results, who, now })), [[], [], []]);
+  // A new row of a person stays, when the answer has no question or names an entry that is not there
+  for (const last of [{}, { x: { asked: '2027-01-02|10:00|10:30|Invitations' } }]) assert.deepEqual(plan({ events: [], rows: [row({ Who: ['Elena'] })], last, results: away, who, now }).drop, []);
+  const both = plan({ events: [E('1')], rows: [row({ Who: ['Elena', 'Tobias'] })], who, now }); assert.match(both.update[0].cells.Note, /choose one/); assert.deepEqual(both.ask, []);
+});
