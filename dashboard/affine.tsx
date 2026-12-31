@@ -4,6 +4,7 @@ import './style.css';
 
 import { CALENDAR_INTEGRATION_SCROLL_ANCHOR } from '@affine/core/desktop/dialogs/setting/navigation-constants';
 import { AuthService, WorkspaceServerService } from '@affine/core/modules/cloud';
+import { DesktopApiService } from '@affine/core/modules/desktop-api';
 import { WorkspaceDialogService } from '@affine/core/modules/dialogs';
 import { type Doc, DocsService } from '@affine/core/modules/doc';
 import { IntegrationService } from '@affine/core/modules/integration';
@@ -213,6 +214,7 @@ class Board implements Api {
   connectGoogle = () => void this.f.get(WorkspaceDialogService).open('setting', { activeTab: 'workspace:integrations', scrollAnchor: CALENDAR_INTEGRATION_SCROLL_ANCHOR });
 
   code = () => this.model.store.updateBlock(this.model, { preview: false });
+  newer = BUILD_CONFIG.isElectron ? () => void this.f.getOptional(DesktopApiService)?.handler.updater.checkForUpdates().catch(console.error) : undefined;
   title = () => this.titles.find(p => p.id === this.model.store.id)?.title ?? '';
   rename = (title: string) => void this.f.get(DocsService).changeDocTitle(this.model.store.id, title).catch(console.error);
 
@@ -223,8 +225,10 @@ class Board implements Api {
   };
 }
 
-class Catch extends Component<{ children: ReactNode }, { bad?: string }> {
+class Catch extends Component<{ children: ReactNode; recipe: string }, { bad?: string }> {
   override state: { bad?: string } = {};
+  /** A new recipe gets a new try. The page is not built again for it, so the map keeps its view. */
+  override componentDidUpdate(old: { recipe: string }) { if (old.recipe !== this.props.recipe && this.state.bad) this.setState({ bad: undefined }); }
   static getDerivedStateFromError = (e: Error) => ({ bad: e.message });
   override render() {
     return this.state.bad ? <div className="bd"><p className="bd-problems">The dashboard cannot be drawn: {this.state.bad}. Change to the code view to correct the recipe.</p></div> : this.props.children;
@@ -252,7 +256,7 @@ class DashboardPreview extends HTMLElement {
     this.contentEditable = 'false';
     const board = (this.board = new Board(framework, model));
     const root = (this.root = createRoot(this.appendChild(document.createElement('div'))));
-    const draw = () => { const recipe = model.props.text.toString(); root.render(<Catch key={recipe}><Dashboard recipe={recipe} api={board} /></Catch>); };
+    const draw = () => { const recipe = model.props.text.toString(); root.render(<Catch recipe={recipe}><Dashboard recipe={recipe} api={board} /></Catch>); };
     draw();
     const text = model.props.text.yText;
     text.observe(draw);

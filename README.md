@@ -34,7 +34,7 @@ People click, move and finish tasks on the page, and the changes go into the nor
 
 A code block with HTML and the first line `<!-- page -->` is a **designed page**: Claude writes simple HTML, and the page gets the fonts and colors of the brand, light and dark. It runs in a closed frame without a network, so it cannot read the board or the sign-in ([`dashboard/page.ts`](dashboard/page.ts)).
 
-**The map.** With `layout: map` the parts stand on one surface without an end: the steps of the business in one line with their numbers, what you believe at each step, the next task with its result, and the papers. Far away you see names and numbers, near you see the content. It works with a mouse, a touchpad and with fingers on a phone. Sample: [`dashboard/dev/recipes/map.yaml`](dashboard/dev/recipes/map.yaml).
+**The map.** With `layout: map` the parts stand on one surface without an end: the steps of the business in one line with their numbers, what you believe at each step, the next task with its result, and the papers. Far away you see names and numbers, near you see the content. It works with a mouse, a touchpad and with fingers on a phone. Hold a card and pull it to a new place, or use the button "Move cards" at the foot: the new place is there for everybody, and "Undo" and "All back" are at the foot too. Sample: [`dashboard/dev/recipes/map.yaml`](dashboard/dev/recipes/map.yaml).
 
 The page with the title "Home" opens first. `cd dashboard && npm install && npm run dev` shows the parts with sample data, without AFFiNE. `npm test` tests the logic.
 
@@ -143,6 +143,12 @@ For email (invitations, new passwords), add `mailer` to `config/config.json` wit
 `deploy/face` puts your brand on what the server sends out: the emails, the name of the tab and the preview of a link in a chat. It stands in front of the official server image, which stays unchanged, because the server code has a different license. Copy `deploy/face`, `brand/brand.json` and `brand/out/word.png` to `/srv/brotion/face`, run `npm ci --omit=dev` there, set `SMTP.host` to `face` and `SMTP.port` to `2525`, and send the path `/workspace/` to port 3011. Test it with `node --test deploy/face/face.test.mjs`.
 
 `deploy/web.sh` puts new web files on a running server. `deploy/brotion-tunnel.service` runs a Cloudflare Tunnel, so no port of the server is open. `deploy/backup.sh` saves the database, the files and the key.
+
+## Updates of the Mac app
+
+The app looks for a new version on your server after the start and then each 10 minutes, and loads it by itself. When it is ready, a card at the bottom of the window has the button "Update now". People can also look by hand: menu Brotion, "Check for Updates…", or Settings, About. To publish: raise the number in `RELEASE`, run `build.sh` and `mac-sign.sh`, and put the three files into `/download`, `latest-mac.yml` as the last one.
+
+The phone app shows the pages of the server, so it is always new. Only the frame around them comes with TestFlight.
 
 ## Update to a new AFFiNE version
 

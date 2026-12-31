@@ -7207,7 +7207,7 @@ var require_public_api = __commonJS({
         return docs;
       return Object.assign([], { empty: true }, composer$1.streamInfo());
     }
-    function parseDocument(source, options = {}) {
+    function parseDocument2(source, options = {}) {
       const { lineCounter: lineCounter2, prettyErrors } = parseOptions(options);
       const parser$1 = new parser.Parser(lineCounter2?.addNewLine);
       const composer$1 = new composer.Composer(options);
@@ -7233,7 +7233,7 @@ var require_public_api = __commonJS({
       } else if (options === void 0 && reviver && typeof reviver === "object") {
         options = reviver;
       }
-      const doc = parseDocument(src, options);
+      const doc = parseDocument2(src, options);
       if (!doc)
         return null;
       doc.warnings.forEach((warning) => log.warn(doc.options.logLevel, warning));
@@ -7269,7 +7269,7 @@ var require_public_api = __commonJS({
     }
     exports2.parse = parse;
     exports2.parseAllDocuments = parseAllDocuments;
-    exports2.parseDocument = parseDocument;
+    exports2.parseDocument = parseDocument2;
     exports2.stringify = stringify;
   }
 });
@@ -7334,7 +7334,7 @@ var import_yaml = __toESM(require_dist(), 1);
 var COLORS = ["sales", "marketing", "support", "finance", "people", "dev", "ops", "legal"];
 var WIDGETS = {
   hero: { need: [], can: ["title", "text", "color", "dates", "tasks", "decisions", "buttons"], span: 12, help: "Date of today (or title: page for the name of the page), a sentence with the state, the next dates and buttons" },
-  view: { need: ["from"], can: ["views", "where", "group", "sort", "date", "fields", "color", "limit", "people", "late"], span: 12, help: "Live view of a database: list, board, calendar, timeline, gallery, table" },
+  view: { need: ["from"], can: ["views", "where", "group", "sort", "date", "fields", "color", "limit", "people", "late", "sum"], span: 12, help: "Live view of a database: list, board, calendar, timeline, gallery, table" },
   calendar: { need: ["from"], can: ["views", "color", "limit"], span: 6, help: "One calendar from more databases, with Google Calendar" },
   decide: { need: ["from"], can: ["where", "limit"], span: 12, help: "Open decisions with the advice and one click to decide" },
   numbers: { need: ["items"], can: [], span: 12, help: "Large numbers, each with its goal" },
@@ -7364,7 +7364,7 @@ function readRecipe(text) {
     const def = w && WIDGETS[w.type];
     if (!def) return void problems.push(`${at}: the type "${w?.type ?? ""}" does not exist. Use one of: ${Object.keys(WIDGETS).join(", ")}.`);
     for (const k of def.need) if (w[k] == null) problems.push(`${at} (${w.type}): the field "${k}" is missing.`);
-    for (const k of Object.keys(w)) if (!["type", "title", "span", "height", ...onMap ? ["color"] : [], ...def.need, ...def.can].includes(k)) problems.push(`${at} (${w.type}): the field "${k}" is not known.`);
+    for (const k of Object.keys(w)) if (!["type", "title", "span", "height", ...onMap ? ["color", "x", "y", "px", "py"] : [], ...def.need, ...def.can].includes(k)) problems.push(`${at} (${w.type}): the field "${k}" is not known.`);
     if (def.need.every((k) => w[k] != null)) widgets2.push({ ...w, span: Math.min(12, Math.max(3, Number(w.span) || def.span)) });
   };
   const map = onMap ? readMap(raw, items, read, problems) : void 0;
@@ -7381,7 +7381,7 @@ function readMap(raw, items, read, problems) {
   items.forEach((z, i) => {
     const at = `Zone ${i + 1}`;
     if (!z?.name) return void problems.push(`${at}: the field "name" is missing.`);
-    for (const k of Object.keys(z)) if (!["name", "title", "text", "color", "flow", "span", "parts"].includes(k)) problems.push(`${at} (${z.name}): the field "${k}" is not known.`);
+    for (const k of Object.keys(z)) if (!["name", "title", "text", "color", "flow", "span", "x", "y", "px", "py", "parts"].includes(k)) problems.push(`${at} (${z.name}): the field "${k}" is not known.`);
     if (!Array.isArray(z.parts)) return void problems.push(`${at} (${z.name}): the list "parts" is missing.`);
     const parts = [];
     z.parts.forEach((w, j) => read(w, `${at} (${z.name}), part ${j + 1}`, parts));

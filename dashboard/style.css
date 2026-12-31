@@ -448,9 +448,26 @@ brand-page iframe.wait { position: absolute; inset: 0 0 auto; visibility: hidden
 .bm-nav button:hover { color: var(--bd-ink); }
 .bm-nav button[aria-current='true'] { background: var(--bd-ink); color: var(--bd-paper); font-weight: 700; }
 .bm-nav span { display: flex; border-inline-start: 1px solid var(--bd-hair); margin-inline-start: 4px; padding-inline-start: 4px; font-size: 20px; }
-.bm-narrow .bm-nav span { display: none; }
+.bm-narrow .bm-zoom { display: none; }
+.bm-zone { position: relative; }
+.bm-lift { z-index: 5; cursor: grabbing !important; }
+.bm-lift.bm-card, .bm-lift .bm-card { box-shadow: 0 18px 50px #0004; }
+.bm-arrange .bm-card, .bm-arrange .bm-zone > header { cursor: grab; outline: 2px dashed color-mix(in srgb, var(--bd-ink) 38%, transparent); outline-offset: 5px; border-radius: 12px; }
+.bm-arrange .bm-card * { pointer-events: none; }
+.bm-arrange.bm-isfar .bm-card, .bm-arrange.bm-isfar .bm-zone > header { outline-width: 7px; outline-offset: 10px; }
+.bm-moving { align-items: center; }
+.bm-moving b { padding: 0 12px; white-space: nowrap; font-weight: 400; }
+.bm-moving .bd-go { background: var(--bd-ink); color: var(--bd-paper); font-weight: 700; }
+.bm-moving button:disabled { opacity: .4; }
+.bm-narrow .bm-moving b { display: none; }
+@media (hover: none) { .bm-arrange { cursor: default; } }
 [data-theme='dark'] .bm-far { background: color-mix(in srgb, var(--strong) 55%, #19191b); color: #f6f5f1; }
 [data-theme='dark'] .bm-papers button { background: color-mix(in srgb, var(--strong) 60%, #19191b); color: #f6f5f1; }
 [data-theme='dark'] .bm-label { color: var(--mid); }
 [data-theme='dark'] .bm-number i b { background: var(--mid); }
 @media (prefers-reduced-motion: reduce) { .bm-far { transition: none; } }
+
+/* Mac app: a new version is ready (home.tsx) */
+.brand-update { position: fixed; right: 20px; bottom: 20px; z-index: 50; container-type: normal; display: flex; align-items: center; gap: 8px; padding: 14px 16px; background: var(--bd-raised); border: 1px solid var(--bd-hair); border-radius: 12px; box-shadow: 0 10px 40px #0003; }
+.brand-update p { margin: 0 12px 0 0; }
+.brand-update p span { display: block; color: var(--bd-soft); font-size: 14px; }

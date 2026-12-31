@@ -82,7 +82,7 @@ async function main() {
     if (whole) for (const old of (await call('read_database_cells', { ...at, compact: true, columns: [keyColumn], limit: 1000 })).rows) if (!rows.some(x => x[keyColumn] === old.cells[keyColumn])) { await call('delete_database_row', { ...at, rowBlockId: old.rowBlockId }); changed++; }
   };
   const names = c.sites.map(s => s.domain), stat = hog && fromPosthog(hog.rows, names, day(Date.now()));
-  await go(put(c.pages.sites, 'Address', c.sites.map((s, i) => ({ Title: s.domain, Address: s.domain, Business: s.business, State: states[i], ...(stat && !s.planned ? { ...stat.numbers[s.domain], 'Visitors now': hog.now[s.domain] ?? 0, 'Leads, 7 days': hog.leads[s.domain] ?? 0 } : {}) }))));
+  await go(put(c.pages.sites, 'Address', c.sites.map((s, i) => ({ Title: s.domain, Address: s.domain, Business: s.business, State: states[i], ...(stat && !s.planned && hog.rows.some(r => r[0] === s.domain) ? { ...stat.numbers[s.domain], 'Visitors now': hog.now[s.domain] ?? 0, 'Leads, 7 days': hog.leads[s.domain] ?? 0 } : {}) }))));
   if (stat) await go(put(c.pages.days, 'Title', stat.days.map(d => ({ Title: d.Title, Date: d.Date, ...Object.fromEntries((c.charts ?? names).map(n => [n, d[n] ?? 0])) }))));
   if (git) { await go(put(c.pages.repos, 'Title', git.list)); await go(put(c.pages.pulls, 'Key', git.pulls, true)); }
   await close();

@@ -38,7 +38,7 @@ widgets:
 | type | What it shows | Fields (*must be there) |
 |---|---|---|
 | hero | The head: date of today, or `title: page` for the name of the page. One sentence with the state, the next five dates, buttons | title, text, color, tasks, dates, decisions, buttons: `{label, add: Database}`, `{label, template: Page title}`, `{label, to: Page title}`, `{label, url}` |
-| view | A database: `views: [list, board, month, week, agenda, timeline, gallery, table]`, the first is the start | from*, views, where, group, sort (`-Due` for down), date, fields, color (a column), limit, people (`all` or `false`), `late: false` when the date is not a deadline |
+| view | A database: `views: [list, board, month, week, agenda, timeline, gallery, table]`, the first is the start | from*, views, where, group, sort (`-Due` for down), date, fields, color (a column), limit, people (`all` or `false`), `late: false` when the date is not a deadline, sum (a number column: on the map the card shows its sum from far away) |
 | calendar | One calendar from more databases: `from: [{db: Dates}, {db: Tasks, where: {Owner: me}}, google]` | from*, views: [month, week, agenda], color |
 | decide | Open decisions with the advice and one click to decide. Columns: Status (Open, Decided), By, Advice, Answer | from*, where, limit |
 | numbers | Large numbers with a goal: `{label, unit, now: Database.Column, goal: Database.Column}`. The last value until today, against the next goal | items* |
@@ -74,6 +74,7 @@ zones:
 
 - `name` of a zone is short: it is the button at the foot. `span` of a zone is the width in the 12 columns before the parts go to a new line.
 - Put a zone under or above the step that it serves. Then the arrow is short.
+- People move cards and zones by hand. Their places are `x` and `y` (wide screen) and `px` and `py` (phone) at the zone or part. Leave these numbers as they are when you change the recipe.
 - "We are here" stands at the first step whose number is below its goal. You do not set it.
 - Not more than 8 steps and 8 zones. A list on the map has `limit: 3` to `5`.
 - A task belongs on the map only when you can say its **Result** in one short sentence and its **Step**. All other tasks have the status Later.
