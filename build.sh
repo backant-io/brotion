@@ -26,6 +26,8 @@ NATIVE=packages/frontend/native/affine.darwin-arm64.node
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
 Z="affine-$V-stable-macos-arm64.zip"
 if [ -n "${ARCHIVE:-}" ]; then cp "$ARCHIVE/files/$Z" "$T/a.zip"; else curl -fsSL -o "$T/a.zip" "https://github.com/toeverything/AFFiNE/releases/download/v$V/$Z"; fi
+# The packer does not check an Electron file from a folder, so we do it: the sum is from the release page of Electron
+if [ -n "${ARCHIVE:-}" ]; then E=$(node -p 'require("electron/package.json").version'); echo "$(cat "$HERE/patch/electron-darwin-arm64.zip.sha256")  $ARCHIVE/files/electron-v$E-darwin-arm64.zip" | sha256sum -c -; fi
 # Stop when the file is not the one that we checked (its Apple signature was valid)
 echo "$(cat "$HERE/patch/affine-macos-arm64.zip.sha256")  $T/a.zip" | sha256sum -c -
 unzip -p "$T/a.zip" 'AFFiNE.app/Contents/Resources/app.asar.unpacked/dist/affine.darwin-arm64.node' > "$NATIVE"
