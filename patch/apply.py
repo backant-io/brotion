@@ -303,15 +303,16 @@ def behaviour(server):
          ('ArrowRightSmallIcon, ', ''))
 
 
-def dashboard():
+def dashboard(server):
     """Our own part: a code block with the first line "# dashboard" is drawn as a live page."""
     ext = 'packages/frontend/core/src/blocksuite/view-extensions/'
     (AF / ext / 'dashboard').mkdir(exist_ok=True)
     for f in ('affine.tsx', 'dashboard.tsx', 'map.tsx', 'model.ts', 'page.ts', 'terminals.ts', 'symbols.tsx', 'home.tsx', 'style.css'):
         shutil.copyfile(ROOT / 'dashboard' / f, AF / ext / 'dashboard' / f)
     edit('packages/frontend/core/src/components/root-app-sidebar/index.tsx',
-         ("import { WorkspaceNavigator } from '../workspace-selector';", "import { DevLink, HomeLink, UpdateCard } from '../../blocksuite/view-extensions/dashboard/home';\nimport { WorkspaceNavigator } from '../workspace-selector';"),
-         ('        <AllDocsButton />\n', '        <HomeLink />\n        <AllDocsButton />\n        <DevLink />\n        <UpdateCard />\n'))
+         ("import { WorkspaceNavigator } from '../workspace-selector';", "import { DevLink, HomeLink, SideLink, UpdateCard } from '../../blocksuite/view-extensions/dashboard/home';\nimport { WorkspaceNavigator } from '../workspace-selector';"),
+         ('        <AllDocsButton />\n', '        <HomeLink />\n        <AllDocsButton />\n        <DevLink />\n' + ''.join(
+             f'        <SideLink name={json.dumps(n)} to={json.dumps(server + p)} />\n' for n, p in CFG.get('links', {}).items()) + '        <UpdateCard />\n'))
     edit(ext + 'code-block-preview/index.ts',
          ("import { z } from 'zod';\n", "import { z } from 'zod';\n\nimport { dashboardEffects, dashboardPreview, pagePreview } from '../dashboard/affine';"),
          ('    htmlPreviewEffects();\n', '    htmlPreviewEffects();\n    dashboardEffects();\n'),
@@ -394,7 +395,7 @@ if __name__ == '__main__':
         sys.exit('STOP: --server must be like https://board.example.com')
     if subprocess.run(['git', 'status', '--porcelain', '-uno'], cwd=AF, capture_output=True, text=True).stdout:
         sys.exit('STOP: the AFFiNE folder has changes. Run: git checkout -f && git clean -fd packages blocksuite tools')
-    behaviour(a.server), look(), dashboard(), developer_view(), desktop(), translations(), fixed_texts()
+    behaviour(a.server), look(), dashboard(a.server.rstrip("/")), developer_view(), desktop(), translations(), fixed_texts()
     rest = left_over()
     print('\n'.join(rest))
     print(f'{NAME}: branded. Places with the old name: {len(rest)}')

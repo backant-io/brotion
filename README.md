@@ -142,7 +142,9 @@ For email (invitations, new passwords), add `mailer` to `config/config.json` wit
 
 `deploy/face` puts your brand on what the server sends out: the emails, the name of the tab and the preview of a link in a chat. It stands in front of the server. Copy `deploy/face`, `brand/brand.json` and `brand/out/word.png` to `/srv/brotion/face`, run `npm ci --omit=dev` there, set `SMTP.host` to `face` and `SMTP.port` to `2525`, and send the path `/workspace/` to port 3011. Test it with `node --test deploy/face/face.test.mjs`.
 
-`deploy/web.sh` puts new web files on a running server. `deploy/brotion-tunnel.service` runs a Cloudflare Tunnel, so no port of the server is open. `deploy/backup.sh` saves the database, the files and the key.
+`deploy/web.sh` puts new web files on a running server. `deploy/brotion-tunnel.service` runs a Cloudflare Tunnel, so no port of the server is open. `deploy/backup.sh` saves the database, the files and the key. Another service on the same server can have its files in the same backup: `more/backup.sh` in the folder of the server prints their names.
+
+A second page on the same address, with the same sign-in, gets a line in the sidebar: `"links": { "Name": "/path/" }` in `brand/brand.json`.
 
 ## Your own server, without AFFiNE
 

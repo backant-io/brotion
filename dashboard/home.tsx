@@ -2,8 +2,9 @@
 import { MenuItem, MenuLinkItem } from '@affine/core/modules/app-sidebar/views';
 import { DesktopApiService } from '@affine/core/modules/desktop-api';
 import { DocsService } from '@affine/core/modules/doc';
+import { UrlService } from '@affine/core/modules/url';
 import { WorkbenchService } from '@affine/core/modules/workbench';
-import { CodeBlockIcon, HomeIcon } from '@blocksuite/icons/rc';
+import { CodeBlockIcon, CubePanelIcon, HomeIcon } from '@blocksuite/icons/rc';
 import { LiveData, useLiveData, useService, useServiceOptional } from '@toeverything/infra';
 import { combineLatest, map } from 'rxjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -36,6 +37,12 @@ export const DevLink = () => {
   // The phone app opens the view from its icon
   useEffect(() => { if (here && !ui) (window as unknown as { brotionTerminals?: () => void }).brotionTerminals = openTerminals; }, [here, ui]);
   return here ? <MenuItem icon={<CodeBlockIcon />} onClick={() => (ui ? void ui.openDevView?.() : openTerminals())}>Developer view</MenuItem> : null;
+};
+
+/** A second page on the same server, with the same sign-in (brand.json, "links"). It opens in the browser. */
+export const SideLink = ({ name, to }: { name: string; to: string }) => {
+  const urls = useService(UrlService);
+  return <MenuItem icon={<CubePanelIcon />} onClick={() => urls.openPopupWindow(to)}>{name}</MenuItem>;
 };
 
 /** Mac app: a new version is loaded. Each window asks for it, because the app says it only one time. */

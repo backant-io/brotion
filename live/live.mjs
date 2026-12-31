@@ -36,8 +36,9 @@ async function github(org, repos) {
   return fromGithub(JSON.parse(out).data, repos);
 }
 
-async function online(domain) {
-  for (let n = 0; n < 2; n++) try { const r = await fetch(`https://${domain}/`, { signal: AbortSignal.timeout(12000) }); if (r.status < 500) return 'Online'; } catch { /* one more time */ }
+/** With `health` (a page of the site) only the word "ok" is good: a wrong address can also answer with a page. */
+export async function online({ domain, health }, get = fetch) {
+  for (let n = 0; n < 2; n++) try { const r = await get(`https://${domain}/${health ?? ''}`, { signal: AbortSignal.timeout(12000) }); if (health ? (await r.text()).trim() === 'ok' : r.status < 500) return 'Online'; } catch { /* one more time */ }
   return 'Error';
 }
 
@@ -68,7 +69,7 @@ async function main() {
   const c = JSON.parse(fs.readFileSync(process.argv[2] ?? path.join(os.homedir(), '.config/brotion-live/config.json'), 'utf8')), problems = [];
   const go = f => f.catch(e => { problems.push(String(e.message).slice(0, 300)); });
   const key = c.posthog && secret('POSTHOG_KEY', 'brotion-live', 'posthog');
-  const [git, states, hog] = await Promise.all([go(github(c.github.org, c.github.repos)), Promise.all(c.sites.map(s => (s.planned ? 'Planned' : online(s.domain)))), key ? go(posthog(c.posthog, key)) : undefined]);
+  const [git, states, hog] = await Promise.all([go(github(c.github.org, c.github.repos)), Promise.all(c.sites.map(s => (s.planned ? 'Planned' : online(s)))), key ? go(posthog(c.posthog, key)) : undefined]);
 
   const { call, close } = await board(c, ['upsert_database_rows', 'read_database_cells', 'delete_database_row']);
   let changed = 0;

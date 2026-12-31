@@ -11,7 +11,10 @@ T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
 docker compose exec -T postgres pg_dump -U affine -d affine -Fc > "$T/db.dump"
 docker compose exec -T postgres pg_restore --list < "$T/db.dump" | grep -q 'TABLE DATA'   # a broken file stops here
 F="backups/brotion-$(date +%F).tar.gz"
-tar czf "$F.part" -C "$T" db.dump -C /srv/brotion config compose.yml data/storage
+# Another service beside the board: more/backup.sh makes its copy and prints the files. Its error does not stop this backup
+MORE=""; if [ -x more/backup.sh ]; then MORE=$(more/backup.sh) || { MORE=""; echo "WARNING: the service in more/ has no backup" >&2; }; fi
+# shellcheck disable=SC2086
+tar czf "$F.part" -C "$T" db.dump -C /srv/brotion config compose.yml data/storage $MORE
 mv "$F.part" "$F"
 find backups -name 'brotion-*.tar.gz' -mtime +14 -delete
 ls -la "$F"

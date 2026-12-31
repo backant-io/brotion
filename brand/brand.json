@@ -5,5 +5,6 @@
   "scheme": "brotion",
   "description": "Docs, whiteboards and databases of the company in one place.",
   "source": "https://github.com/backant-io/brotion",
+  "links": { "Depot": "/depot/" },
   "icon": { "letter": "B", "font": "fonts/EBGaramond.ttf", "weight": 600, "color": "#F6F5F1", "background": "#19191B" }
 }
