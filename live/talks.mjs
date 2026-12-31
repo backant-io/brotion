@@ -6,6 +6,7 @@
 // (select: Open, Yes, Done, No). "list" is a table with Date, Minutes (number), Summary, People and Left out (text).
 // Claude gets no tools: a sentence in a talk cannot make it do something.
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,6 +56,14 @@ export function check(out, { lines, tables, papers }) {
     good.push({ Title: p.title, From: p.from, To: p.to, Quote: `${p.quote} (minute ${p.minute})`, Change: JSON.stringify(change), State: 'Open' });
   }
   return { good, bad };
+}
+
+const mark = change => createHash('sha256').update(change).digest('hex');
+/** The change of a paper after a yes: only one that this job has proposed itself, word for word, and only in a paper of the config. */
+export function mayChange(text, made, papers) {
+  let c;
+  try { c = JSON.parse(text); } catch { return undefined; }
+  return made.includes(mark(text)) && papers.includes(c?.paper) && typeof c.old === 'string' && c.old && typeof c.new === 'string' ? c : undefined;
 }
 
 /** What Claude gets to read. */
@@ -112,7 +121,7 @@ function recorded(file, since) {
 async function main() {
   const args = process.argv.slice(2), look = args.includes('--look'), all = JSON.parse(fs.readFileSync(args.find(a => !a.startsWith('--')) ?? path.join(os.homedir(), '.config/brotion-live/config.json'), 'utf8')), c = all.talks;
   if (!c) return console.log('No part "talks" in the config');
-  const memory = path.join(os.homedir(), '.config/brotion-live/talks.json'), known = fs.existsSync(memory) ? JSON.parse(fs.readFileSync(memory, 'utf8')) : {};
+  const memory = path.join(os.homedir(), '.config/brotion-live/talks.json'), known = fs.existsSync(memory) ? JSON.parse(fs.readFileSync(memory, 'utf8')) : {}, made = Object.values(known).flatMap(k => k.made ?? []);
   const keep = () => { fs.writeFileSync(memory + '.new', JSON.stringify(known, null, 1), { mode: 0o600 }); fs.renameSync(memory + '.new', memory); };
   const file = c.recordings.replace(/^~/, os.homedir()), talks = recorded(file, c.since);
   const b = await board(all, ['read_database_cells', 'read_database_columns', 'add_database_rows', 'update_database_rows', 'export_doc_markdown', 'find_blocks', 'edit_block_text']);
@@ -124,7 +133,8 @@ async function main() {
       const ch = JSON.parse(r.cells.Change || '{}'), say = (State, Note) => b.call('update_database_rows', { ...at(c.proposals), return: 'minimal', rows: [{ rowBlockId: r.rowBlockId, cells: { State, Note } }] });
       if (ch.talk) { if (known[ch.talk]) known[ch.talk] = { ask: 'yes' }; if (!look) await say('Done', ''); continue; }
       if (look) { console.log('would change the paper', ch.paper); continue; }
-      const hit = ch.paper && ch.old ? (await b.call('find_blocks', { docId: ch.paper, query: ch.old.slice(0, 900), limit: 5 })).blocks.filter(x => x.flavour !== 'affine:page') : [];
+      if (!mayChange(r.cells.Change, made, c.papers ?? [])) { await say('Open', 'Not done: this change is not from the talk job, or its text is different now.'); continue; }
+      const hit = (await b.call('find_blocks', { docId: ch.paper, query: ch.old.slice(0, 900), limit: 5 })).blocks.filter(x => x.flavour !== 'affine:page');
       if (hit.length !== 1) { await say('Open', 'Not done: the old text is not in the paper any more. Tell Claude what to change.'); continue; }
       try { await b.call('edit_block_text', { docId: ch.paper, blockId: hit[0].id, edits: [{ old_str: ch.old, new_str: ch.new }] }); await say('Done', ''); console.log('changed the paper', ch.paper); } catch (e) { await say('Open', `Not done: ${e.message.slice(0, 200)}`); }
     }
@@ -145,7 +155,7 @@ async function main() {
         if (good.length) await b.call('add_database_rows', { ...at(c.proposals), rows: good.map(g => ({ cells: { ...g, Talk: name } })) });
         await b.call('add_database_rows', { ...at(c.list), rows: [{ cells: { Title: out.title, Date: next.day, Minutes: next.minutes, Summary: out.summary.join(' '), People: out.people.join(', '), 'Left out': out.left_out.join(', ') } }] });
       }
-      known[next.id] = { kind: out.kind };
+      known[next.id] = { kind: out.kind, ...(good.length ? { made: good.map(g => mark(g.Change)) } : {}) };
     }
     keep();
     console.log(new Date().toISOString(), `talk of ${next.day}: ${out.kind}, proposals ${good.length}, not used ${bad.length}`);

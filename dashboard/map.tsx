@@ -45,32 +45,38 @@ const State = ({ s }: { s: string }) => <small className={`bm-state bm-${s.toLow
 
 /* ---------- proposals after a talk ---------- */
 
-type Change = { db?: string; row?: string; set?: Record<string, unknown>; add?: Record<string, unknown> };
-/** Write one accepted proposal. A sentence says why it is not possible. A change of a paper is not for the dashboard: Claude makes it (undefined, state "Yes"). */
-function apply(api: Api, text: string, into: string[]): { done: boolean; why?: string } {
+type Change = { db?: string; row?: string; set?: Record<string, unknown>; add?: Record<string, unknown>; paper?: string; old?: string; new?: string; talk?: string };
+type Plan = { what: string; lines: { name: string; old: string; now: string }[]; run?: () => void; why?: string };
+/** What a yes really does, from the change itself and not from the words of the proposal. Without a plan there is no yes. */
+function planOf(api: Api, text: string, into: string[]): Plan {
+  const no = (why: string): Plan => ({ what: '', lines: [], why });
   let c: Change;
-  try { c = JSON.parse(text || '{}'); } catch { return { done: false, why: 'This proposal cannot be read.' }; }
-  if (!c.db) return { done: false };
-  const db = into.includes(c.db) ? api.db(c.db) : null;
-  if (!db) return { done: false, why: `The table “${c.db}” is not there.` };
-  if (c.add) {
-    const cells = fitCells(db, c.add);
-    if (!cells.Title) return { done: false, why: 'The new row has no name.' };
-    api.add(db, cells);
-    return { done: true };
+  try { c = JSON.parse(text || '{}'); } catch { return no('This proposal cannot be read.'); }
+  if (c.talk) return { what: 'Claude reads this talk and proposes changes', lines: [] };
+  if (c.paper) {
+    const p = pageOf(api, c.paper);
+    if (!p || typeof c.old !== 'string' || typeof c.new !== 'string') return no('The paper is not there.');
+    return { what: `Paper: ${p.title}`, lines: [{ name: '', old: c.old, now: c.new }] }; // the job talks.mjs writes it
   }
-  const row = db.rows.find(r => r.title === c.row);
-  if (!row) return { done: false, why: `“${c.row}” is not in ${c.db} any more.` };
-  for (const [k, v] of Object.entries(fitCells(db, c.set ?? {}))) api.set(db, row.id, k, v as Value);
-  return { done: true };
+  const db = c.db && into.includes(c.db) ? api.db(c.db) : null;
+  if (!db) return no(`The table “${c.db ?? ''}” is not there.`);
+  const word = (k: string, v: unknown) => (v == null || v === '' ? '' : db.columns.find(x => x.name === k)?.type === 'date' ? day(dayOf(v as Value) ?? '') : list(v as string).join(', '));
+  const cells = fitCells(db, c.add ?? c.set ?? {}), row = c.add ? undefined : db.rows.find(r => r.title === c.row);
+  if (c.add && !cells.Title) return no('The new row has no name.');
+  if (!c.add && !row) return no(`“${c.row ?? ''}” is not in ${c.db} any more.`);
+  const lines = Object.entries(cells).filter(([k]) => !(c.add && k === 'Title')).map(([k, v]) => ({ name: k, old: row ? (k === 'Title' ? row.title : word(k, row.cells[k])) : '', now: word(k, v) })).filter(l => l.old !== l.now);
+  return {
+    what: c.add ? `New in ${c.db}: ${cells.Title}` : `${c.db}: ${row!.title}`, lines,
+    run: () => { if (c.add) api.add(db, cells); else for (const [k, v] of Object.entries(cells)) api.set(db, row!.id, k, v); },
+  };
 }
 
 export function Talks({ w }: { w: Widget }) {
   const { api } = useApi();
-  const db = api.db(w.from), [bad, setBad] = useState<Record<string, string>>({}), [all, setAll] = useState(false);
+  const db = api.db(w.from), [all, setAll] = useState(false);
   if (!db) return <div className="bm-step"><h2>{w.title ?? 'From your talks'}</h2><p>{db === null ? `There is no page “${w.from}”.` : 'Loading'}</p></div>;
   const wait = db.rows.filter(r => r.cells.State === 'Open'), talks = [...new Set(wait.map(r => String(r.cells.Talk ?? '')))], n = all ? wait.length : (w.limit ?? 5);
-  const yes = (r: Row) => { const a = apply(api, String(r.cells.Change ?? ''), list<string>(w.into)); if (a.why) return setBad({ ...bad, [r.id]: a.why }); api.set(db, r.id, 'State', a.done ? 'Done' : 'Yes'); };
+  const yes = (r: Row, p: Plan) => { p.run?.(); api.set(db, r.id, 'State', p.run ? 'Done' : 'Yes'); };
   let left = n;
   return (
     <div className="bm-talks">
@@ -80,15 +86,19 @@ export function Talks({ w }: { w: Widget }) {
         const rows = wait.filter(r => String(r.cells.Talk ?? '') === t).slice(0, Math.max(0, left)); left -= rows.length;
         return rows.length > 0 && (
           <section key={t}><h3>{t}</h3>
-            {rows.map(r => (
-              <article key={r.id}>
-                <b>{r.title}</b>
-                {(r.cells.From || r.cells.To) && <p className="bm-change">{r.cells.From ? <s>{String(r.cells.From)}</s> : null}<span>{String(r.cells.To ?? '')}</span></p>}
-                {r.cells.Quote ? <q>{String(r.cells.Quote)}</q> : null}
-                {(bad[r.id] || r.cells.Note) && <p className="bd-late">{bad[r.id] ?? String(r.cells.Note)}</p>}
-                {!api.readonly && <div><button type="button" className="bd-btn bd-go" onClick={() => yes(r)}>Yes</button><button type="button" className="bd-btn" onClick={() => api.set(db, r.id, 'State', 'No')}>No</button></div>}
-              </article>
-            ))}
+            {rows.map(r => {
+              const p = planOf(api, String(r.cells.Change ?? ''), list<string>(w.into));
+              return (
+                <article key={r.id}>
+                  <b>{r.title}</b>
+                  {p.what && <p className="bm-what">{p.what}</p>}
+                  {p.lines.map(l => <p key={l.name} className="bm-change">{l.name && <em>{l.name}</em>}{l.old && <s>{l.old}</s>}<span>{l.now || 'empty'}</span></p>)}
+                  {r.cells.Quote ? <q>{String(r.cells.Quote)}</q> : null}
+                  {(p.why || r.cells.Note) && <p className="bd-late">{p.why ?? String(r.cells.Note)}</p>}
+                  {!api.readonly && <div>{!p.why && <button type="button" className="bd-btn bd-go" onClick={() => yes(r, p)}>Yes</button>}<button type="button" className="bd-btn" onClick={() => api.set(db, r.id, 'State', 'No')}>No</button></div>}
+                </article>
+              );
+            })}
           </section>
         );
       })}

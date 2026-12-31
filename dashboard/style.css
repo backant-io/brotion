@@ -405,7 +405,9 @@ brand-page iframe.wait { position: absolute; inset: 0 0 auto; visibility: hidden
 .bm-talks article > b { font-size: 16px; }
 .bm-talks article > div { display: flex; gap: 8px; margin-top: 10px; }
 .bm-talks q { display: block; color: var(--bd-soft); font: italic 400 16px/1.35 var(--bd-serif); margin-top: 6px; }
-.bm-change { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0 !important; }
+.bm-what { margin: 6px 0 0 !important; color: var(--bd-soft); }
+.bm-change { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 4px 0 0 !important; }
+.bm-change em { font-style: normal; color: var(--bd-soft); min-width: 56px; }
 .bm-change s { color: var(--bd-soft); }
 .bm-change span { font-weight: 700; }
 
