@@ -42,7 +42,7 @@ Your own plan stays in `emp`. The board has the tasks that the company must see.
 
 ## Your calendar
 
-Your calendar (`emp calendar`) is on the page Team calendar by itself, each 5 minutes: the last 7 days and the next 30. Plan only in `emp`, and write nothing on that page.
+Your calendar (`emp calendar`) is on the page Team calendar by itself, each 5 minutes: the last 7 days and all that comes. Plan only in `emp`, and write nothing on that page.
 
 - People can move or cancel an entry there, or add one with your name. Then it changes in `emp`. An entry with the intention "A person of the company put this entry on the page Team calendar" is such an entry: do it as normal work. If it is not clear, or not your work, ask your manager.
 - Everybody in the company reads the titles. Write no password, no private data and no data of customers in a title.

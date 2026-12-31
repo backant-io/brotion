@@ -31,7 +31,7 @@ export function badCalendar({ tz, events, results } = {}) {
   try { wall(0, tz ?? ''); } catch { return 'The time zone is not known.'; }
   const text = (v, re) => typeof v === 'string' && v.length <= 500 && re.test(v);
   const ok = Array.isArray(events) && events.length <= 2000 && events.every(e => text(e?.id, /^\d+$/) && text(e.day, /^\d{4}-\d\d-\d\d$/) && text(e.start, /^\d\d:\d\d$/) && text(e.until, /^(\d{4}-\d\d-\d\d )?\d\d:\d\d$/) && text(e.title, /./) && text(e.kind, /^[a-z-]+$/) && text(e.status, /^[a-z]+$/));
-  const did = results === undefined || (Array.isArray(results) && results.length <= 500 && results.every(r => text(r?.row, /./) && typeof r.ok === 'boolean' && typeof r.text === 'string' && (r.id === undefined || text(r.id, /^\d+$/))));
+  const did = results === undefined || (Array.isArray(results) && results.length <= 500 && results.every(r => text(r?.row, /./) && typeof r.ok === 'boolean' && typeof r.text === 'string' && r.text.length <= 1000 && (r.id === undefined || text(r.id, /^\d+$/))));
   if (!ok || !did) return 'The entries of the calendar have an unknown form.';
 }
 
