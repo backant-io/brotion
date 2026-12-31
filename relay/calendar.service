@@ -1,0 +1,16 @@
+[Unit]
+Description=Calendar of the AI co-worker on the board
+After=board.service
+
+[Service]
+Type=oneshot
+User=employee
+Group=employee
+ExecStart=/usr/local/bin/node /opt/board/calendar.mjs
+TimeoutStartSec=10min
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+MemoryMax=200M
