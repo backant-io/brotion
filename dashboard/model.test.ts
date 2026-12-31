@@ -1,7 +1,7 @@
 // node --test dashboard/model.test.ts
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dayOf, dueText, entriesOf, eventDays, fitCells, groupRows, matches, monthDays, moved, points, readRecipe, resized, sortRows, timeGroup, toValue, type Db } from './model.ts';
+import { dayOf, dueText, entriesOf, eventDays, fitCells, groupRows, matches, monthDays, moved, place, points, readRecipe, resized, sortRows, timeGroup, toValue, type Db, unplace } from './model.ts';
 
 const db: Db = { key: 'k', docId: 'd', name: 'Tasks', columns: [
   { id: '1', name: 'Status', type: 'select', options: [{ value: 'Ready' }, { value: 'Done' }] },
@@ -91,4 +91,13 @@ test('a proposal from a talk writes only words that the table knows', () => {
   const db: Db = { key: 'a/b', docId: 'a', name: 'Tasks', rows: [], columns: [['Due', 'date'], ['Owner', 'multi-select', 'Ana', 'Ben'], ['Status', 'select', 'Ready'], ['Note', 'rich-text'], ['Hours', 'number']].map(([name, type, ...o]) => ({ id: name, name, type, options: o.map(value => ({ value })) })) };
   assert.deepEqual(fitCells(db, { Title: ' Call ', Due: '2027-01-15', Owner: 'Ana', Status: 'Ready', Note: 5, Hours: '3' }), { Title: 'Call', Due: toValue('2027-01-15'), Owner: ['Ana'], Status: 'Ready', Note: '5', Hours: 3 });
   assert.deepEqual(fitCells(db, { Title: 7, Due: 'soon', Owner: ['Eve'], Status: 'Boss', Hours: 'many', Salary: 1 }), { Owner: [] });
+});
+
+test('a moved card changes only its place: the words, the order and the notes of the writer stay', () => {
+  const t = `# a note\nlayout: map\nzones:\n  - name: Now # first\n    parts:\n      - {type: view, title: "What: to do", from: Tasks, where: {Status: [Ready, not Done]}}\n      - {type: step, title: Offer}\n  - {name: Earn, parts: [{type: step, title: Order}]}\n`;
+  const a = place(t, 'Now', 1, { x: 123, y: -48 }), b = place(a, 'Earn', undefined, { x: 0, y: 300 });
+  assert.equal(a, t.replace('title: Offer}', 'title: Offer, x: 120, y: -50}'));
+  assert.deepEqual([readRecipe(b).problems, readRecipe(b).map!.zones[0].parts[1].x, readRecipe(b).map!.zones[1].y], [[], 120, 300]);
+  const phone = place(b, 'Now', 0, { x: 10, y: 20 }, true); assert.equal(readRecipe(phone).map!.zones[0].parts[0].px, 10);
+  assert.equal(unplace(unplace(phone), true), t); assert.equal(place(a, 'Now', 1, { x: 2, y: 0 }), t); assert.equal(place(t, 'Moon', 0, { x: 50, y: 0 }), t);
 });

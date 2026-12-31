@@ -34,6 +34,8 @@ export type Api = {
   code(): void;
   title(): string;
   rename(title: string): void;
+  /** Only in the Mac app: a page can need a newer app than this one. */
+  newer?(): void;
 };
 
 type Ctx = { api: Api; today: string; colors: Record<string, string>; edit: (db: Db, row: Row | null, cells?: Record<string, Value>) => void; change?: () => void };
@@ -777,8 +779,8 @@ export function Dashboard({ recipe, api, today = iso(new Date()) }: { recipe: st
   return (
     <C.Provider value={ctx}>
       <div className={`bd ${change ? 'bd-changing' : ''} ${r.tables === 'hidden' && !tables ? 'bd-tables-off' : ''}`}>
-        {r.problems.length > 0 && <div className="bd-problems" role="alert"><WarningIcon /><ul>{r.problems.map(p => <li key={p}>{p}</li>)}</ul></div>}
-        {r.map && <MapView plan={r.map}>{panel && <Panel key={panel.n} db={panel.db} row={panel.row} first={panel.first} close={() => setPanel(undefined)} />}</MapView>}
+        {r.problems.length > 0 && <div className="bd-problems" role="alert"><WarningIcon /><ul>{r.problems.map(p => <li key={p}>{p}</li>)}</ul>{api.newer && <button type="button" className="bd-btn" onClick={() => api.newer!()}>Look for a new version of the app</button>}</div>}
+        {r.map && <MapView plan={r.map} recipe={recipe.replace(/^\s*# dashboard[^\n]*\n/, '')}>{panel && <Panel key={panel.n} db={panel.db} row={panel.row} first={panel.first} close={() => setPanel(undefined)} />}</MapView>}
         {!r.map && <div className="bd-main">
           {r.widgets.map((w, i) => <Part key={`${i}${w.type}`} w={w} i={i} all={r.widgets} change={change} save={save} />)}
         </div>}

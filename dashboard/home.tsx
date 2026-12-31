@@ -7,6 +7,7 @@ import { CodeBlockIcon, HomeIcon } from '@blocksuite/icons/rc';
 import { LiveData, useLiveData, useService, useServiceOptional } from '@toeverything/infra';
 import { combineLatest, map } from 'rxjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { hasTerminals, openTerminals } from './terminals';
 
@@ -35,4 +36,26 @@ export const DevLink = () => {
   // The phone app opens the view from its icon
   useEffect(() => { if (here && !ui) (window as unknown as { brotionTerminals?: () => void }).brotionTerminals = openTerminals; }, [here, ui]);
   return here ? <MenuItem icon={<CodeBlockIcon />} onClick={() => (ui ? void ui.openDevView?.() : openTerminals())}>Developer view</MenuItem> : null;
+};
+
+/** Mac app: a new version is loaded. Each window asks for it, because the app says it only one time. */
+export const UpdateCard = () => {
+  const app = useServiceOptional(DesktopApiService)?.handler.updater as { ready?: () => Promise<string | null>; quitAndInstall: () => Promise<void> } | undefined;
+  const [version, setVersion] = useState<string | null>(null), [later, setLater] = useState<string>(), [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!app?.ready) return;
+    const ask = () => void app.ready!().then(setVersion, () => {});
+    ask();
+    const t = setInterval(ask, 20_000);
+    return () => clearInterval(t);
+  }, [app]);
+  if (!version || later === version) return null;
+  return createPortal(
+    <div className="bd brand-update" role="status">
+      <p><b>A new Brotion is ready</b><span>Version {version}. The app closes and opens again. It takes some seconds.</span></p>
+      <button type="button" className="bd-btn bd-go" disabled={busy} onClick={() => { setBusy(true); app!.quitAndInstall().catch(() => setBusy(false)); }}>{busy ? 'One moment' : 'Update now'}</button>
+      <button type="button" className="bd-btn" onClick={() => setLater(version)}>Later</button>
+    </div>,
+    document.body
+  );
 };

@@ -214,7 +214,43 @@ def behaviour(server):
          (re.compile(r'AFFiNEUpdateProvider\.configFeed\(\{.*?\}\);', re.S), f"{{ provider: 'generic', url: {json.dumps(server + '/download')} }} as const;"),
          ('autoUpdater.autoInstallOnAppQuit = false;', 'autoUpdater.autoInstallOnAppQuit = true;'),
          ('        configured &&\n', ''),
-         ('  // check update whenever the window is activated\n', '  setTimeout(() => { checkForUpdates().catch(err => logger.error(\'Error checking for updates\', err)); }, 20_000);\n\n  // check update whenever the window is activated\n'))
+         ('  // check update whenever the window is activated\n', '  const look = () => { if (config.autoCheckUpdate) checkForUpdates().catch(err => logger.error(\'Error checking for updates\', err)); };\n  setTimeout(look, 20_000);\n  setInterval(look, 600_000); // also when the window stays open for days\n\n  // check update whenever the window is activated\n'))
+    # The app says "update ready" only one time. A window that opens later asks for it (UpdateCard in dashboard/home.tsx)
+    up = 'packages/frontend/apps/electron/src/main/updater/'
+    edit(up + 'electron-updater.ts', ('let downloading = false;\n', 'let downloading = false;\nlet ready: string | null = null;\n/** The version that is loaded and waits for a restart. */\nexport const readyVersion = () => ready;\n'),
+         ("  autoUpdater.on('update-downloaded', e => {\n    downloading = false;\n", "  autoUpdater.on('update-downloaded', e => {\n    downloading = false;\n    ready = e.version;\n"))
+    edit(up + 'index.ts', ('  checkForUpdates: async () => {\n', '  ready: async () => readyVersion(),\n  checkForUpdates: async () => {\n'), ('  checkForUpdates,\n', '  checkForUpdates,\n  readyVersion,\n'))
+    # The menu gives an answer, and it is in the first menu, where people of a Mac look for it
+    menu = 'packages/frontend/apps/electron/src/main/application-menu/create.ts'
+    edit(menu, ("import { app, Menu } from 'electron';", "import { app, dialog, Menu } from 'electron';"),
+         ("import { checkForUpdates } from '../updater';", "import { checkForUpdates, quitAndInstall, readyVersion } from '../updater';"),
+         ("// Unique id for menuitems\n", '''const lookForUpdate = async () => {
+  await initAndShowMainWindow();
+  const info = await checkForUpdates().catch(() => undefined);
+  const next = info?.updateInfo.version, own = app.getVersion(), name = app.getName();
+  if (readyVersion()) {
+    const { response } = await dialog.showMessageBox({ message: `${name} ${readyVersion()} is ready`, detail: 'The app closes and opens again.', buttons: ['Update now', 'Later'], defaultId: 0, cancelId: 1 });
+    if (response === 0) await quitAndInstall();
+    return;
+  }
+  if (!next) await dialog.showMessageBox({ message: 'The server does not answer', detail: 'Try again in some minutes.' });
+  else if (next === own) await dialog.showMessageBox({ message: `${name} ${own} is the newest version` });
+  else await dialog.showMessageBox({ message: `${name} ${next} is loading`, detail: 'A message at the bottom of the window says when it is ready.' });
+};
+
+// Unique id for menuitems
+'''),
+         ('''          click: async () => {
+            await initAndShowMainWindow();
+            await checkForUpdates();
+          },
+''', '          click: lookForUpdate,\n'),
+         ('''              { type: 'separator' },
+              { role: 'services' },
+''', '''              { label: 'Check for Updates…', click: lookForUpdate },
+              { type: 'separator' },
+              { role: 'services' },
+'''))
     major, minor, small = json.loads((AF / 'package.json').read_text())['version'].split('.')
     own = f"{major}.{minor}.{int(small) * 100 + int((ROOT / 'RELEASE').read_text())}"
     edit('packages/frontend/apps/electron/package.json', (re.compile(r'"version": "[^"]+"'), f'"version": "{own}"'))
@@ -254,14 +290,14 @@ def behaviour(server):
           <OpenInNewIcon />
         </SettingRow>
 """
-    edit(a, (re.compile(r'        \{BUILD_CONFIG\.isElectron \? \(.*?\) : null\}\n', re.S), ''),
+    edit(a, (re.compile(r'        \{BUILD_CONFIG\.isElectron \? \(.*?\) : null\}\n', re.S), '        {BUILD_CONFIG.isElectron ? <UpdateCheckSection /> : null}\n'),
          (re.compile(r"        <SettingRow\n          name=\{t\['com\.affine\.telemetry\.enable'\].*?</SettingRow>\n", re.S),
           row(f'Based on AFFiNE Community Edition {version}', 'Copyright (c) TOEVERYTHING PTE. LTD. and its affiliates, MIT license', f'https://github.com/toeverything/AFFiNE/tree/v{version}')
           + row(f'Source of {NAME}', CFG['source'].removeprefix('https://'), CFG['source'])),
          (re.compile(r"      <SettingWrapper title=\{t\['com\.affine\.aboutAFFiNE\.contact\.title'\].*(?=    </>)", re.S), ''),
          (re.compile(r'  const \{ (?:toggleAutoCheck|appSettings).*?\n'), ''),
          (re.compile(r'  const onSwitch\w+ = useCallback\(.*?\n  \);\n\n', re.S), ''),
-         (re.compile(r"import \{ (?:Switch|useAppUpdater|useCallback|useAppSettingHelper|relatedLinks|UpdateCheckSection) \}[^\n]*\n"), ''),
+         (re.compile(r"import \{ (?:Switch|useAppUpdater|useCallback|useAppSettingHelper|relatedLinks) \}[^\n]*\n"), ''),
          ('ArrowRightSmallIcon, ', ''))
 
 
@@ -272,8 +308,8 @@ def dashboard():
     for f in ('affine.tsx', 'dashboard.tsx', 'map.tsx', 'model.ts', 'page.ts', 'terminals.ts', 'symbols.tsx', 'home.tsx', 'style.css'):
         shutil.copyfile(ROOT / 'dashboard' / f, AF / ext / 'dashboard' / f)
     edit('packages/frontend/core/src/components/root-app-sidebar/index.tsx',
-         ("import { WorkspaceNavigator } from '../workspace-selector';", "import { DevLink, HomeLink } from '../../blocksuite/view-extensions/dashboard/home';\nimport { WorkspaceNavigator } from '../workspace-selector';"),
-         ('        <AllDocsButton />\n', '        <HomeLink />\n        <AllDocsButton />\n        <DevLink />\n'))
+         ("import { WorkspaceNavigator } from '../workspace-selector';", "import { DevLink, HomeLink, UpdateCard } from '../../blocksuite/view-extensions/dashboard/home';\nimport { WorkspaceNavigator } from '../workspace-selector';"),
+         ('        <AllDocsButton />\n', '        <HomeLink />\n        <AllDocsButton />\n        <DevLink />\n        <UpdateCard />\n'))
     edit(ext + 'code-block-preview/index.ts',
          ("import { z } from 'zod';\n", "import { z } from 'zod';\n\nimport { dashboardEffects, dashboardPreview, pagePreview } from '../dashboard/affine';"),
          ('    htmlPreviewEffects();\n', '    htmlPreviewEffects();\n    dashboardEffects();\n'),
