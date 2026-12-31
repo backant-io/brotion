@@ -73,7 +73,7 @@ export function plan({ events, rows, last = {}, results, who, now }) {
         if (a) { if (!a.ok) out.update.push({ row: r.row, cells: { Note: note } }); continue; }
         if (before?.sig === cur) continue; // refused before, and nothing changed since
         if (r.who.length > 1) refuse(r, 'choose one co-worker for each entry.');
-        else if (!r.title || !r.day || !r.start) refuse(r, 'give a day, and write the time in front of the name, for example "10:00 Call with Anton".');
+        else if (!r.title || !r.day || !r.start) refuse(r, 'give a day, and write the time in front of the name, for example "10:00 Call with the bank".');
         else if (past(r)) refuse(r, 'this time is over.');
         else if (results) delete out.last[r.row];
         else { out.last[r.row] = { asked: cur }; out.ask.push({ row: r.row, do: 'add', title: r.title, day: r.day, start: r.start, until: r.until, kind: OWN.includes(r.kind.toLowerCase()) ? r.kind.toLowerCase() : 'work', note: r.note.startsWith(NOT) ? '' : r.note }); }

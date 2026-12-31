@@ -52,8 +52,8 @@ test('the AI and a person change different entries at the same time', () => {
   assert.equal(w.row(1).Date, '2027-01-05'); assert.equal(w.row(2).Date, '2027-01-04'); quiet(w);
 });
 test('a new row of a person becomes one entry, also after a stop in the middle', () => {
-  const w = world([]); w.rows.set('p', { title: '9:00 Call with Anton', Date: '2027-01-07', Who: ['Elena'], Note: 'Bring the numbers' });
-  const add = a => { assert.deepEqual(words(a).slice(0, 7), ['calendar', 'add', 'Call with Anton', '2027-01-07 09:00', '2027-01-07 09:30', '--kind', 'work']); assert.match(words(a)[8], /Bring the numbers/); w.events.push(E('9', { day: '2027-01-07', start: '09:00', until: '09:30', title: 'Call with Anton' })); return { ok: true, text: '', id: '9' }; };
+  const w = world([]); w.rows.set('p', { title: '9:00 Call with the bank', Date: '2027-01-07', Who: ['Elena'], Note: 'Bring the numbers' });
+  const add = a => { assert.deepEqual(words(a).slice(0, 7), ['calendar', 'add', 'Call with the bank', '2027-01-07 09:00', '2027-01-07 09:30', '--kind', 'work']); assert.match(words(a)[8], /Bring the numbers/); w.events.push(E('9', { day: '2027-01-07', start: '09:00', until: '09:30', title: 'Call with the bank' })); return { ok: true, text: '', id: '9' }; };
   w.run(); assert.equal(w.said.length, 1); add(w.said[0]); w.run(); // the machine stopped after the entry was made
   assert.deepEqual(w.said, []); assert.equal(w.row(9).Note, 'Bring the numbers'); assert.equal(w.events.length, 1); quiet(w);
   w.rows.set('q', { title: 'Without a time', Date: '2027-01-07', Who: ['Elena'] }); w.run(); assert.match(w.rows.get('q').Note, /write the time/); quiet(w);
