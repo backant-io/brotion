@@ -88,6 +88,7 @@ Setup: turn on Tailscale in Rex (`rex server tailscale on`), start the services 
 An AI employee gets its own account on the board and works with the command `board`. `relay/install.sh` installs it on the machine of the AI:
 
 - The relay runs as its own user and holds the sign-in. The AI cannot read the password.
+- With `"calendar": {"page": "DOC_ID", "who": "Elena"}` in the config, the calendar of the AI (the command `emp calendar`) is on one page for the whole team, in both directions: people see it, move and cancel entries, and add new ones ([`relay/calendar.mjs`](relay/calendar.mjs)). The page has a database with the columns Date (date), Until (text), Who (multi-select), Kind (select), Status (select), Note (text) and Key (text).
 - It offers only safe tools: read, search, comment, new pages, tasks. No delete, no publish, no files.
 - `edit` in the config names the pages that the AI can change. It can also change its own pages.
 - Close a page for the AI on the board itself: Share, "Members in workspace", "No access". The name of a closed page stays visible.
