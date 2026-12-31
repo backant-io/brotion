@@ -7,6 +7,8 @@ description: Turn a transcript, notes or a summary of a talk into one page on th
 
 Use the tools and rules of the skill `board`.
 
+Talks that Shepetal records on the Mac go to the board without this skill: `live/talks.mjs` reads them and puts proposals on the page From talks. Use this skill for notes that come in another way.
+
 1. Read the full text. Take only what was said. Mark a point that you are not sure about with "to check".
 2. Show the user this draft before you write on the board:
    - **Page**: title "YYYY-MM-DD, name of the talk", people, result in two sentences, main points, open questions

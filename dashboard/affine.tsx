@@ -205,7 +205,7 @@ class Board implements Api {
       const [first, last] = eventDays(e);
       const out: Entry[] = [];
       for (let day = first; day === first || (day <= last && out.length < 62); day = plus(day, 1))
-        out.push({ id: e.id + day, title: e.title || 'Busy', day, time: e.allDay || day !== first ? undefined : dayjs(e.startAtUtc).format('HH:mm'), source: names.get(e.subscriptionId) ?? 'Google Calendar', color: colors[on.indexOf(e.subscriptionId) % colors.length] });
+        out.push({ id: e.id + day, title: e.title || 'Busy', day, time: e.allDay || day !== first ? undefined : dayjs(e.startAtUtc).format('HH:mm'), many: first !== last, source: names.get(e.subscriptionId) ?? 'Google Calendar', color: colors[on.indexOf(e.subscriptionId) % colors.length] });
       return out;
     });
   }

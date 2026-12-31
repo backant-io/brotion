@@ -13,7 +13,9 @@ A board from `/brotion:new-board` has the folder **Operations** with these pages
 
 | Page | Database columns |
 |---|---|
-| Tasks | Title, Status (Ready, In progress, Waiting, Later, Done), Due, Owner, Business, Area, Note |
+| Tasks | Title, Status (Ready, In progress, Waiting, Later, Done), Due, Owner, Business, Area, Step, Result, Note. Step is the step on the map that the task moves, Result says in one short sentence what is true after it. A task without a result gets the status Later |
+| Assumptions | Title (one sentence that we believe), Step, Number, State (Guess, Checked, Wrong), Basis (where the number comes from). When you learn that a number is different, change it here first |
+| From talks | Proposals after a recorded talk (Open, Yes, Done, No), and a list of the talks. The job `live/talks.mjs` writes it |
 | Decisions | Title, Status (Open, Decided), By, Business, Advice, Answer, Options, Context |
 | Dates | Title, Date, Who, Business |
 | Launch checklist | Title, Done, Gate, Due, Owner, Note |

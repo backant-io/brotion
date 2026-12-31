@@ -11,3 +11,4 @@ deploy/face/node_modules/
 /phone/Board.xcodeproj/
 /phone/App/Info.plist
 /phone/App/Assets.xcassets/
+/dashboard/dev/recipes/own*

@@ -36,7 +36,9 @@ export function mailHtml(html, b) {
 export function pageHead(html, b) {
   const i = html.indexOf('</head>');
   if (i < 0) return html;
-  return html.slice(0, i).replace(/ \| AFFiNE/g, ` | ${b.name}`).replace(/(<title>|content=")AFFiNE("|<)/g, `$1${b.name}$2`).replace(/@AffineOfficial/g, '').replace(/https:\/\/affine\.pro\/og\.jpeg/g, `${b.server}/favicon-192.png`) + html.slice(i);
+  // The server writes its own head for the address of a page. It needs the same two rules as our start file (patch/apply.py):
+  // the page goes to the edges of a phone, and no fixed light color of the bars in the dark mode
+  return html.slice(0, i).replace(/(<meta\s+name="viewport"\s+content="(?:(?!viewport-fit)[^"])*)"/, '$1, viewport-fit=cover"').replace(/\s*<meta\s+name="theme-color"[^>]*>/g, '').replace(/ \| AFFiNE/g, ` | ${b.name}`).replace(/(<title>|content=")AFFiNE("|<)/g, `$1${b.name}$2`).replace(/@AffineOfficial/g, '').replace(/https:\/\/affine\.pro\/og\.jpeg/g, `${b.server}/favicon-192.png`) + html.slice(i);
 }
 
 async function main() {
