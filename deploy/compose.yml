@@ -1,4 +1,5 @@
-# Company board: official AFFiNE image, our web files from ./static
+# Company board: AFFiNE server, our web files from ./static
+# The image is the official one. Your own (server/build.sh): brotion-server:0.27.5-1
 name: brotion
 x-app: &app
   image: ghcr.io/toeverything/affine:0.27.5

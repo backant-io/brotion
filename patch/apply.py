@@ -4,7 +4,7 @@
     python3 patch/apply.py AFFINE_FOLDER --server https://board.example.com
 
 Each edit must find its text. If AFFiNE changes one of these places, the script stops and names the file,
-so an update never goes out half branded. packages/backend is not touched: it has a different license.
+so an update never goes out half branded. packages/backend is not touched here: server/patch.py does that.
 """
 import argparse, json, pathlib, re, shutil, subprocess, sys
 from fontTools.ttLib import TTFont
@@ -294,7 +294,7 @@ def behaviour(server):
 """
     edit(a, (re.compile(r'        \{BUILD_CONFIG\.isElectron \? \(.*?\) : null\}\n', re.S), '        {BUILD_CONFIG.isElectron ? <UpdateCheckSection /> : null}\n'),
          (re.compile(r"        <SettingRow\n          name=\{t\['com\.affine\.telemetry\.enable'\].*?</SettingRow>\n", re.S),
-          row(f'Based on AFFiNE Community Edition {version}', 'Copyright (c) TOEVERYTHING PTE. LTD. and its affiliates, MIT license', f'https://github.com/toeverything/AFFiNE/tree/v{version}')
+          row(f'Based on AFFiNE Community Edition {version}', 'Copyright (c) TOEVERYTHING PTE. LTD. and its affiliates, licenses MIT, MPL-2.0 and AGPL-3.0', f'https://github.com/toeverything/AFFiNE/tree/v{version}')
           + row(f'Source of {NAME}', CFG['source'].removeprefix('https://'), CFG['source'])),
          (re.compile(r"      <SettingWrapper title=\{t\['com\.affine\.aboutAFFiNE\.contact\.title'\].*(?=    </>)", re.S), ''),
          (re.compile(r'  const \{ (?:toggleAutoCheck|appSettings).*?\n'), ''),
