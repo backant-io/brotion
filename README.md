@@ -140,9 +140,25 @@ Open `/admin` on the server **before** you make the address public: the first vi
 
 For email (invitations, new passwords), add `mailer` to `config/config.json` with `SMTP.host`, `SMTP.port`, `SMTP.username`, `SMTP.password` and `SMTP.sender`. Without it, "Invite members" shows success but sends nothing.
 
-`deploy/face` puts your brand on what the server sends out: the emails, the name of the tab and the preview of a link in a chat. It stands in front of the official server image, which stays unchanged, because the server code has a different license. Copy `deploy/face`, `brand/brand.json` and `brand/out/word.png` to `/srv/brotion/face`, run `npm ci --omit=dev` there, set `SMTP.host` to `face` and `SMTP.port` to `2525`, and send the path `/workspace/` to port 3011. Test it with `node --test deploy/face/face.test.mjs`.
+`deploy/face` puts your brand on what the server sends out: the emails, the name of the tab and the preview of a link in a chat. It stands in front of the server. Copy `deploy/face`, `brand/brand.json` and `brand/out/word.png` to `/srv/brotion/face`, run `npm ci --omit=dev` there, set `SMTP.host` to `face` and `SMTP.port` to `2525`, and send the path `/workspace/` to port 3011. Test it with `node --test deploy/face/face.test.mjs`.
 
 `deploy/web.sh` puts new web files on a running server. `deploy/brotion-tunnel.service` runs a Cloudflare Tunnel, so no port of the server is open. `deploy/backup.sh` saves the database, the files and the key.
+
+## Your own server, without AFFiNE
+
+`deploy/compose.yml` can run the official image or an image that you build. An own build means: you can change the server, and it works and can be built when AFFiNE takes its files down.
+
+```bash
+server/archive.sh ~/affine-archive     # source with all versions, Mac file, npm packages, images. Run it each week
+server/build.sh ~/affine-archive       # makes the image brotion-server:VERSION-RELEASE
+OFFLINE=1 server/build.sh ~/affine-archive    # the same with no network at all: the proof that the archive is complete
+```
+
+- `server/patch.py` has our changes in the server. Put your own there. Raise `server/RELEASE` for each new image.
+- `deploy/server.sh BUILD_HOST SERVER_HOST AREA` puts the image on the server. It tries it first beside the live one with a copy of the newest backup (`server/try.sh`), makes a backup, and puts the old image back when the new one does not answer. With `TRY=1` it stops after the first step.
+- `node server/check.mjs write` signs in, reads the limits and pages, and writes and removes a page.
+- `build.sh` makes the web files and the Mac app from the same archive: `ARCHIVE=~/affine-archive OFFLINE=1 ./build.sh ...`.
+- A server that is built from the AFFiNE source without a change has 0 seats and 0 bytes, because the key that checks the free limits is only on the build computers of AFFiNE. `server/patch.py` reads the same free limits without that key. They stay as they are: 10 members for each workspace, 100 GB, 100 MB for a file. We do not raise them, and we do not open what AFFiNE sells.
 
 ## Updates of the Mac app
 
@@ -152,14 +168,15 @@ The phone app shows the pages of the server, so it is always new. Only the frame
 
 ## Update to a new AFFiNE version
 
-Change the version in `VERSION` and in `deploy/compose.yml`, put the checksum of the new Mac zip file from the AFFiNE release page into `patch/affine-macos-arm64.zip.sha256`, and run `build.sh`. `patch/apply.py` stops with the name of the file when AFFiNE has changed a place that we patch. Correct that edit and run it again. Web files and server must have the same version.
+Change the version in `VERSION` and in `deploy/compose.yml`, run `server/archive.sh`, `server/build.sh` and `deploy/server.sh` for an own server, put the checksum of the new Mac zip file from the AFFiNE release page into `patch/affine-macos-arm64.zip.sha256`, and run `build.sh`. `patch/apply.py` stops with the name of the file when AFFiNE has changed a place that we patch. Correct that edit and run it again. Web files and server must have the same version.
 
 What the patch changes besides the look: the apps talk only to your server, no use data goes to AFFiNE, the Mac app gets its updates from your server and not from AFFiNE, and the AI button is off because Claude does this work.
 
 ## Licenses
 
 - Our scripts, the theme and the plugin: MIT, see `LICENSE`.
-- AFFiNE: Copyright (c) TOEVERYTHING PTE. LTD. and its affiliates. The web app and the desktop app are MIT. The server has [its own license](https://github.com/toeverything/AFFiNE/blob/v0.27.5/packages/backend/server/LICENSE), so we do not copy or change it here. Read it before you use the server in a company.
+- AFFiNE: Copyright (c) TOEVERYTHING PTE. LTD. and its affiliates. The community edition is open source. The price page of AFFiNE says (31 December 2026): "BlockSuite JavaScript packages use MIT unless otherwise noted. The AFFiNE client and shared frontend code use MPL-2.0. The self-hosted CE server uses AGPL-3.0-only and is also available under a commercial license." The file [LICENSE](https://github.com/toeverything/AFFiNE/blob/v0.27.5/packages/backend/server/LICENSE) of the server is older and also names the Enterprise Edition, which we do not use.
+- `server/patch.py` changes the server, so it is under AGPL-3.0-only. Who runs a changed server must give its source to the people who use it. This repo is that source: the version of AFFiNE is in `VERSION`, our changes are in `server` and `patch`.
 - Fonts EB Garamond and Cabin: SIL Open Font License, see `brand/fonts`.
 - The name and the word mark "Hegler & Köhler" are not under a free license. Use your own.
 
