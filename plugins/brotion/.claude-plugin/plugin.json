@@ -1,6 +1,6 @@
 {
   "name": "brotion",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Read and change your Brotion or AFFiNE board from Claude, with your own account.",
   "author": { "name": "Hegler & Köhler" },
   "homepage": "https://github.com/backant-io/brotion",
