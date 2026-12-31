@@ -1,6 +1,6 @@
 ---
 name: depot
-description: Install UI, style, code or text packages from Depot, the own package store of the company, or send a changed package back. Use when the user says "take the button from Depot", "send this back", "install the button", "is there a package for", before you write a new UI component in a project that has a depot.json, and when `depot` says "decision for you" or "conflict".
+description: Install UI, style, code or text packages from Depot, the own package store of the company, or publish a changed package. Use when the user says "take the button from Depot", "publish this", "send this back", "install the button", "is there a package for", before you write a new UI component in a project that has a depot.json, and when `depot` says "decision for you" or "conflict".
 ---
 
 # Depot
@@ -10,8 +10,8 @@ The packages of a project are in the folder that `depot.json` names, for example
 | The user wants | Do |
 |---|---|
 | A package | `depot search button`, then `depot install button`. Look in the README of the folder first: it can be there already |
-| Give a change back | `depot send button --note "red border"`. The note says what is different, for people. It goes to all projects at their next build, so send only what the user asked for |
-| A new package | `depot new date-field --kind ui --about "One sentence"`, put the files beside `part.json`, then `depot send date-field --note "first version"` |
+| Publish a change | `depot publish button --note "red border"`. The note says what is different, for people. It goes to all projects at their next build, so publish only what the user asked for |
+| A new package | `depot new date-field --kind ui --about "One sentence"`, put the files beside `part.json`, then `depot publish date-field --note "first version"` |
 | Know what is different | `depot status` |
 | The old version | In this project: `depot hold button 12`. For all: "Take back" on the page |
 
