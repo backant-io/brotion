@@ -168,7 +168,7 @@ The phone app shows the pages of the server, so it is always new. Only the frame
 
 ## Update to a new AFFiNE version
 
-Change the version in `VERSION` and in `deploy/compose.yml`, run `server/archive.sh`, `server/build.sh` and `deploy/server.sh` for an own server, put the checksum of the new Mac zip file from the AFFiNE release page into `patch/affine-macos-arm64.zip.sha256`, and run `build.sh`. `patch/apply.py` stops with the name of the file when AFFiNE has changed a place that we patch. Correct that edit and run it again. Web files and server must have the same version.
+Change the version in `VERSION` and in `deploy/compose.yml`, run `server/archive.sh`, `server/build.sh` and `deploy/server.sh` for an own server, put the checksum of the new Mac zip file from the AFFiNE release page into `patch/affine-macos-arm64.zip.sha256` and the one of Electron (its `SHASUMS256.txt`) into `patch/electron-darwin-arm64.zip.sha256`, and run `build.sh`. `patch/apply.py` stops with the name of the file when AFFiNE has changed a place that we patch. Correct that edit and run it again. Web files and server must have the same version.
 
 What the patch changes besides the look: the apps talk only to your server, no use data goes to AFFiNE, the Mac app gets its updates from your server and not from AFFiNE, and the AI button is off because Claude does this work.
 

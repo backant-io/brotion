@@ -1,11 +1,13 @@
 // node server/check.mjs [write]     Signs in, reads limits, pages and a database. With "write": also a new page and a change. The page goes to the trash.
 // Address, workspace and account: ~/.config/brotion-live/config.json. TRY="HOST AREA PORT" goes through ssh to a server that try.sh started.
-import { spawn } from 'node:child_process'; import fs from 'node:fs'; import net from 'node:net'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import { spawn, spawnSync } from 'node:child_process'; import fs from 'node:fs'; import net from 'node:net'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { board, secret } from '../live/board.mjs';
-const c = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.config/brotion-live/config.json'), 'utf8')), write = process.argv.includes('write'), t0 = Date.now(); let relay;
+const c = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.config/brotion-live/config.json'), 'utf8')), write = process.argv.includes('write'), t0 = Date.now(); let relay, stop;
 if (process.env.TRY) {
   const [host, area, port] = process.env.TRY.split(' '); if (!/^[\w.-]+$/.test(area) || !/^\d+$/.test(port)) throw new Error('TRY="HOST AREA PORT"');
-  relay = net.createServer(s => { const p = spawn('ssh', ['-o', 'ControlMaster=auto', '-o', `ControlPath=${os.tmpdir()}/chk-%C`, '-o', 'ControlPersist=20', host, `incus exec ${area} -- nc 127.0.0.1 ${port}`], { stdio: ['pipe', 'pipe', 'ignore'] }); s.pipe(p.stdin); p.stdout.pipe(s); const end = () => { s.destroy(); p.kill(); }; s.on('error', end).on('close', end); p.on('close', end); p.stdin.on('error', end); });
+  // A folder that only this user can open: who reaches the socket of ssh reaches the server
+  const sock = path.join(fs.mkdtempSync(path.join(os.homedir(), '.config/brotion-live/chk-')), 's'); stop = () => { spawnSync('ssh', ['-o', `ControlPath=${sock}`, '-O', 'exit', host], { stdio: 'ignore' }); fs.rmSync(path.dirname(sock), { recursive: true, force: true }); };
+  relay = net.createServer(s => { const p = spawn('ssh', ['-o', 'ControlMaster=auto', '-o', `ControlPath=${sock}`, '-o', 'ControlPersist=20', host, `incus exec ${area} -- nc 127.0.0.1 ${port}`], { stdio: ['pipe', 'pipe', 'ignore'] }); s.pipe(p.stdin); p.stdout.pipe(s); const end = () => { s.destroy(); p.kill(); }; s.on('error', end).on('close', end); p.on('close', end); p.stdin.on('error', end); });
   await new Promise(r => relay.listen(0, '127.0.0.1', r)); c.server = `http://127.0.0.1:${relay.address().port}`;
 }
 const ok = (name, good, more = '') => { console.log(good ? 'ok ' : 'BAD', name, more); if (!good) process.exitCode = 1; };
@@ -21,5 +23,5 @@ try {
     const id = some[0]?.node?.id ?? some[0]?.id ?? some[0]?.docId; ok('read a page', (await b.call('read_doc', { docId: id, view: 'outline' })).exists !== false);
     if (write) { const d = await b.call('create_doc', { title: 'Check ' + t0, content: 'one' }); await b.call('append_markdown', { docId: d.docId, markdown: 'two **' + t0 + '**' }); ok('write and read back', JSON.stringify(await b.call('read_doc', { docId: d.docId })).includes(String(t0))); await b.call('trash_doc', { docId: d.docId }); }
   } finally { await b.close(); }
-} finally { relay?.close(); console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s'); }
+} finally { relay?.close(); stop?.(); console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s'); }
 process.exit();
