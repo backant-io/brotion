@@ -10,6 +10,7 @@ import {
   at, between, COLORS, dateColumn, dayOf, type Db, dueText, type Entry, entriesOf, groupRows, iso, matches, monday, monthDays, moved, plus, points, readRecipe, resized,
   type Recipe, type Row, short, sortRows, toValue, type Value, type Where, type Widget, WIDGETS,
 } from './model';
+import { MapView, Step, Talks } from './map';
 import { Mark, type SymbolName } from './symbols';
 
 export type Page = { id: string; title: string; updated?: number };
@@ -37,13 +38,13 @@ export type Api = {
 
 type Ctx = { api: Api; today: string; colors: Record<string, string>; edit: (db: Db, row: Row | null, cells?: Record<string, Value>) => void; change?: () => void };
 const C = createContext<Ctx>(null as never);
-const useApi = () => {
+export const useApi = () => {
   const c = useContext(C);
   useSyncExternalStore(c.api.subscribe, c.api.version);
   return c;
 };
 const list = <T,>(v: T | T[] | null | undefined): T[] => (v == null ? [] : Array.isArray(v) ? v : [v]);
-const tone = (c?: string) => (c && (COLORS as readonly string[]).includes(c) ? `bd-${c}` : 'bd-plain');
+export const tone = (c?: string) => (c && (COLORS as readonly string[]).includes(c) ? `bd-${c}` : 'bd-plain');
 const long = (day: string, o: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' }) => at(day).toLocaleDateString('en-GB', o);
 const inDays = (d: string, today: string) => (n => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`))(between(today, d));
 const plural = (n: number, one: string, more = one + 's') => `${n} ${n === 1 ? one : more}`;
@@ -193,7 +194,7 @@ function useKept(key: string, first: string, ok: (v: string) => boolean) {
   return [ok(v) ? v : first, (n: string) => { set(n); try { localStorage.setItem('bd:' + key, n); } catch { /* private window */ } }] as const;
 }
 
-function isDone(r: Row) { return r.cells.Status === 'Done' || r.cells.Done === true; }
+export function isDone(r: Row) { return r.cells.Status === 'Done' || r.cells.Done === true; }
 function toggle(api: Api, db: Db, r: Row) {
   if (db.columns.some(c => c.name === 'Done' && c.type === 'checkbox')) return api.set(db, r.id, 'Done', !r.cells.Done);
   const o = db.columns.find(c => c.name === 'Status')?.options.map(x => x.value) ?? [];
@@ -230,7 +231,7 @@ function ViewWidget({ w }: { w: Widget }) {
               : view === 'table' ? <Table db={db} rows={rows} fields={w.fields} />
               : view === 'gallery' ? <Gallery db={db} rows={rows} fields={w.fields} color={color} />
               : view === 'timeline' ? <Timeline db={db} rows={rows} lane={w.color} color={color} date={w.date} />
-              : view === 'list' ? <List db={db} rows={rows} group={w.group ?? (w.late === false ? undefined : dateColumn(db, w.date)?.name)} limit={w.limit} color={color} date={w.date} past={w.late === false} />
+              : view === 'list' ? <List db={db} rows={rows} group={w.group === 'none' ? undefined : w.group ?? (w.late === false ? undefined : dateColumn(db, w.date)?.name)} limit={w.limit} color={color} date={w.date} past={w.late === false} />
               : <Calendar entries={entriesOf(db, w.date, where, api.me, color)} view={view} add={day => edit(db, null, { [dateColumn(db, w.date)!.name]: toValue(day) })} />}
             {rows.length === 0 && view !== 'month' && view !== 'week' && <p className="bd-empty">{db.rows.length ? 'Nothing here with this choice.' : 'Nothing here yet. Add the first one with the plus sign.'} </p>}
           </>
@@ -253,7 +254,7 @@ function When({ day, row, past }: { day: string; row: Row; past?: boolean }) {
 }
 
 type Dated = { date?: string; past?: boolean };
-function List({ db, rows, group, limit = 6, color, date, past }: { db: Db; rows: Row[]; group?: string; limit?: number; color: (r: Row) => string | undefined } & Dated) {
+export function List({ db, rows, group, limit = 6, color, date, past }: { db: Db; rows: Row[]; group?: string; limit?: number; color: (r: Row) => string | undefined } & Dated) {
   const { today, edit } = useApi();
   const [all, setAll] = useState<Record<string, boolean>>({});
   const due = dateColumn(db, date)?.name, canFinish = db.columns.some(c => (c.name === 'Status' && c.options.some(o => o.value === 'Done')) || c.name === 'Done');
@@ -271,7 +272,7 @@ function List({ db, rows, group, limit = 6, color, date, past }: { db: Db; rows:
                 return (
                   <li key={r.id} className={`${tone(color(r))} ${isDone(r) ? 'bd-done' : ''}`}>
                     {canFinish ? <Check db={db} row={r} /> : <i className="bd-bullet" />}
-                    <button type="button" className="bd-title" onClick={() => edit(db, r)}>{r.title}</button>
+                    <button type="button" className="bd-title" onClick={() => edit(db, r)}>{r.title}{r.cells.Result ? <small className="bd-result">{String(r.cells.Result)}</small> : null}</button>
                     {people && <People names={list(r.cells[people] as string)} />}
                     {d && <When day={d} row={r} past={past} />}
                   </li>
@@ -372,7 +373,7 @@ function Timeline({ db, rows, lane, color, date }: { db: Db; rows: Row[]; lane?:
 
 /* ---------- calendar ---------- */
 
-function Calendar({ entries, view, add, google }: { entries: Entry[]; view: string; add?: (day: string) => void; google?: ReactNode }) {
+function Calendar({ entries, view, add, google, limit = 8 }: { entries: Entry[]; view: string; limit?: number; add?: (day: string) => void; google?: ReactNode }) {
   const { api, today, edit } = useApi();
   const [day, setDay] = useState(today);
   const [wide, setWide] = useState(true), [paged, setPaged] = useState(false);
@@ -404,9 +405,10 @@ function Calendar({ entries, view, add, google }: { entries: Entry[]; view: stri
   const days = view === 'week' ? Array.from({ length: 7 }, (_, i) => plus(monday(day), i)) : rolling ? Array.from({ length: 35 }, (_, i) => plus(monday(today), i)) : monthDays(day);
   const month = day.slice(0, 7);
   if (view === 'agenda') {
-    let left = 8; // always complete days
-    const next = [...by.keys()].filter(d => d >= today).sort().filter(d => { const ok = left > 0; left -= by.get(d)!.length; return ok; });
-    return <div ref={box} className="bd-agenda">{google}{next.length ? next.map(d => <section key={d}><h3><b>{at(d).getDate()}</b><span>{long(d, { weekday: 'long' })}<small>{long(d, { month: 'long' })}</small></span></h3><div>{by.get(d)!.map(e => <Item key={e.id} e={e} full />)}</div></section>) : <p className="bd-empty">No dates from today on.</p>}</div>;
+    let left = limit; // always complete days
+    const own = new Map([...by].map(([d, l]) => [d, l.filter(e => !e.many)] as const).filter(x => x[1].length)); // a holiday of some weeks is no next date
+    const next = [...own.keys()].filter(d => d >= today).sort().filter(d => { const ok = left > 0; left -= own.get(d)!.length; return ok; });
+    return <div ref={box} className="bd-agenda">{google}{next.length ? next.map(d => <section key={d}><h3><b>{at(d).getDate()}</b><span>{long(d, { weekday: 'long' })}<small>{long(d, { month: 'long' })}</small></span></h3><div>{own.get(d)!.map(e => <Item key={e.id} e={e} full />)}</div></section>) : <p className="bd-empty">No dates from today on.</p>}</div>;
   }
   return (
     <div ref={box} className={`bd-cal ${wide ? 'bd-wide' : ''} bd-${view}`}>
@@ -448,7 +450,7 @@ function CalendarWidget({ w }: { w: Widget }) {
     <>
       <Head title={w.title ?? 'Calendar'} views={views} view={view} setView={setView} />
       {missing.map(x => <p key={x.s.db} className="bd-empty">There is no database on a page with the name “{x.s.db}”.</p>)}
-      <Calendar entries={entries} view={view} add={first ? d => edit(first, null, { [dateColumn(first)!.name]: toValue(d) }) : undefined}
+      <Calendar entries={entries} view={view} limit={w.limit} add={first ? d => edit(first, null, { [dateColumn(first)!.name]: toValue(d) }) : undefined}
         google={g === 'none' ? <button type="button" className="bd-btn" onClick={() => api.connectGoogle()}><GoogleIcon />Connect Google Calendar</button> : null} />
     </>
   );
@@ -501,15 +503,15 @@ function Decide({ w }: { w: Widget }) {
 /* ---------- numbers and chart ---------- */
 
 /** "Weekly numbers.Offers": the last value until today. */
-function lastValue(db: Db, column: string, today: string) {
+export function lastValue(db: Db, column: string, today: string) {
   const p = points(db, undefined, column).filter(x => x[0] <= today);
   return p.at(-1)?.[1];
 }
-function goalValue(db: Db, column: string, today: string) {
+export function goalValue(db: Db, column: string, today: string) {
   const p = points(db, undefined, column);
   return (p.find(x => x[0] >= today && x[1] > 0) ?? p.at(-1)) as [string, number] | undefined;
 }
-const split = (s: unknown) => { const i = String(s).indexOf('.'); return [String(s).slice(0, i), String(s).slice(i + 1)]; };
+export const split = (s: unknown) => { const i = String(s).indexOf('.'); return [String(s).slice(0, i), String(s).slice(i + 1)]; };
 
 function Numbers({ w }: { w: Widget }) {
   const { api, today } = useApi();
@@ -577,7 +579,7 @@ function Chart({ w }: { w: Widget }) {
 
 /* ---------- links ---------- */
 
-const pageOf = (api: Api, to: unknown) => { const p = api.pages(); return p.find(x => x.id === to) ?? p.find(x => x.title === to); };
+export const pageOf = (api: Api, to: unknown) => { const p = api.pages(); return p.find(x => x.id === to) ?? p.find(x => x.title === to); };
 
 function Doors({ w }: { w: Widget }) {
   const { api, today } = useApi();
@@ -659,7 +661,7 @@ function TextWidget({ w }: { w: Widget }) {
   return <>{w.title && <Head title={w.title} />}<div className={`bd-text ${w.color ? tone(w.color) : ''}`}>{String(w.text).trim().split(/\n{2,}/).map((p, i) => (p.startsWith('- ') ? <ul key={i}>{p.split('\n').map((l, j) => <li key={j}>{inline(l.replace(/^- /, ''))}</li>)}</ul> : <p key={i}>{inline(p)}</p>))}</div></>;
 }
 
-const DRAW: Record<string, (p: { w: Widget }) => ReactNode> = { hero: Hero, view: ViewWidget, calendar: CalendarWidget, decide: Decide, numbers: Numbers, chart: Chart, doors: Doors, papers: Papers, recent: Recent, team: Team, text: TextWidget };
+export const DRAW: Record<string, (p: { w: Widget }) => ReactNode> = { hero: Hero, view: ViewWidget, calendar: CalendarWidget, decide: Decide, numbers: Numbers, chart: Chart, doors: Doors, papers: Papers, recent: Recent, team: Team, text: TextWidget, step: Step, talks: Talks };
 
 /* ---------- one row in a side panel ---------- */
 
@@ -776,10 +778,11 @@ export function Dashboard({ recipe, api, today = iso(new Date()) }: { recipe: st
     <C.Provider value={ctx}>
       <div className={`bd ${change ? 'bd-changing' : ''} ${r.tables === 'hidden' && !tables ? 'bd-tables-off' : ''}`}>
         {r.problems.length > 0 && <div className="bd-problems" role="alert"><WarningIcon /><ul>{r.problems.map(p => <li key={p}>{p}</li>)}</ul></div>}
-        <div className="bd-main">
+        {r.map && <MapView plan={r.map}>{panel && <Panel key={panel.n} db={panel.db} row={panel.row} first={panel.first} close={() => setPanel(undefined)} />}</MapView>}
+        {!r.map && <div className="bd-main">
           {r.widgets.map((w, i) => <Part key={`${i}${w.type}`} w={w} i={i} all={r.widgets} change={change} save={save} />)}
-        </div>
-        {!api.readonly && (
+        </div>}
+        {!api.readonly && !r.map && (
           <div className={change ? 'bd-foot bd-foot-on' : 'bd-foot'}>
             {r.tables === 'hidden' && !change && <button type="button" className="bd-btn" aria-pressed={tables} onClick={() => setTables(!tables)}>{tables ? 'Hide the tables' : 'Show the tables'}</button>}
             {change && <select aria-label="Add a part" value="" onChange={e => { const t = e.target.value; if (t) save([...r.widgets, { type: t, ...START[t], span: WIDGETS[t].span }]); }}><option value="">Add a part</option>{Object.entries(WIDGETS).map(([k, d]) => <option key={k} value={k}>{k}: {d.help}</option>)}</select>}
@@ -787,7 +790,7 @@ export function Dashboard({ recipe, api, today = iso(new Date()) }: { recipe: st
             <button type="button" className={change ? 'bd-btn bd-go' : 'bd-btn'} onClick={() => setChange(!change)}>{change ? 'Finish' : <><EditIcon />Arrange this page</>}</button>
           </div>
         )}
-        {panel && <Panel key={panel.n} db={panel.db} row={panel.row} first={panel.first} close={() => setPanel(undefined)} />}
+        {panel && !r.map && <Panel key={panel.n} db={panel.db} row={panel.row} first={panel.first} close={() => setPanel(undefined)} />}
       </div>
     </C.Provider>
   );

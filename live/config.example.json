@@ -7,5 +7,6 @@
   "charts": ["example.com"],
   "sites": [{ "domain": "example.com", "business": "Shop" }, { "domain": "new.example.com", "business": "Shop", "planned": true }],
   "github": { "org": "example", "repos": [{ "name": "shop", "product": "Shop" }] },
-  "posthog": { "host": "https://eu.posthog.com", "projects": [12345], "leads": ["lead_form_sent"] }
+  "posthog": { "host": "https://eu.posthog.com", "projects": [12345], "leads": ["lead_form_sent"] },
+  "talks": {"recordings": "~/Library/Application Support/Shepetal/meetings.sqlite", "since": "2027-01-01", "claude": "/Users/you/.local/bin/claude", "model": "opus", "effort": "high", "about": "What the company does, who the people are, which names the speech to text writes wrong, and which talks are not about the company", "proposals": ["DOC_ID", "DATABASE_ID"], "list": ["DOC_ID", "DATABASE_ID"], "tables": {"Tasks": ["DOC_ID", "DATABASE_ID"], "Assumptions": ["DOC_ID", "DATABASE_ID"]}, "papers": ["DOC_ID"]}
 }

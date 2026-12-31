@@ -6317,15 +6317,15 @@ var require_parser = __commonJS({
     var node_process = require("process");
     var cst = require_cst();
     var lexer = require_lexer();
-    function includesToken(list, type) {
-      for (let i = 0; i < list.length; ++i)
-        if (list[i].type === type)
+    function includesToken(list2, type) {
+      for (let i = 0; i < list2.length; ++i)
+        if (list2[i].type === type)
           return true;
       return false;
     }
-    function findNonEmptyIndex(list) {
-      for (let i = 0; i < list.length; ++i) {
-        switch (list[i].type) {
+    function findNonEmptyIndex(list2) {
+      for (let i = 0; i < list2.length; ++i) {
+        switch (list2[i].type) {
           case "space":
           case "comment":
           case "newline":
@@ -7335,7 +7335,7 @@ var COLORS = ["sales", "marketing", "support", "finance", "people", "dev", "ops"
 var WIDGETS = {
   hero: { need: [], can: ["title", "text", "color", "dates", "tasks", "decisions", "buttons"], span: 12, help: "Date of today (or title: page for the name of the page), a sentence with the state, the next dates and buttons" },
   view: { need: ["from"], can: ["views", "where", "group", "sort", "date", "fields", "color", "limit", "people", "late"], span: 12, help: "Live view of a database: list, board, calendar, timeline, gallery, table" },
-  calendar: { need: ["from"], can: ["views", "color"], span: 6, help: "One calendar from more databases, with Google Calendar" },
+  calendar: { need: ["from"], can: ["views", "color", "limit"], span: 6, help: "One calendar from more databases, with Google Calendar" },
   decide: { need: ["from"], can: ["where", "limit"], span: 12, help: "Open decisions with the advice and one click to decide" },
   numbers: { need: ["items"], can: [], span: 12, help: "Large numbers, each with its goal" },
   chart: { need: ["lines"], can: ["unit", "until"], span: 6, help: "Lines over time from databases" },
@@ -7343,8 +7343,11 @@ var WIDGETS = {
   papers: { need: ["items"], can: [], span: 12, help: "Important pages as covers" },
   recent: { need: [], can: ["limit"], span: 6, help: "Pages that changed last" },
   team: { need: ["items"], can: [], span: 6, help: "People and AI co-workers with their open tasks" },
-  text: { need: ["text"], can: ["color"], span: 6, help: "A short text" }
+  text: { need: ["text"], can: ["color"], span: 6, help: "A short text" },
+  step: { need: ["title"], can: ["text", "now", "goal", "unit", "rate", "tasks", "beliefs", "papers", "url", "color"], span: 3, help: "One step of the business: the real number and the goal, what we believe, the next tasks and the papers. The databases for tasks and beliefs have a column Step with the title of this part" },
+  talks: { need: ["from", "into"], can: ["limit", "color"], span: 5, help: "Changes that Claude proposes after a recorded talk, with yes and no" }
 };
+var list = (v) => v == null ? [] : Array.isArray(v) ? v : [v];
 function readRecipe(text) {
   const problems = [];
   let raw;
@@ -7353,22 +7356,52 @@ function readRecipe(text) {
   } catch (e) {
     return { colors: {}, widgets: [], problems: [`The recipe is not correct YAML: ${String(e.message).split("\n")[0]}`] };
   }
-  const items = Array.isArray(raw) ? raw : raw?.widgets;
-  if (!Array.isArray(items)) return { colors: {}, widgets: [], problems: ['The recipe has no list "widgets".'] };
+  const onMap = raw?.layout === "map";
+  const items = Array.isArray(raw) ? raw : onMap ? raw.zones : raw?.widgets;
+  if (!Array.isArray(items)) return { colors: {}, widgets: [], problems: [`The recipe has no list "${onMap ? "zones" : "widgets"}".`] };
   const widgets = [];
-  items.forEach((w, i) => {
-    const at = `Widget ${i + 1}`;
+  const read = (w, at, widgets2) => {
     const def = w && WIDGETS[w.type];
     if (!def) return void problems.push(`${at}: the type "${w?.type ?? ""}" does not exist. Use one of: ${Object.keys(WIDGETS).join(", ")}.`);
     for (const k of def.need) if (w[k] == null) problems.push(`${at} (${w.type}): the field "${k}" is missing.`);
-    for (const k of Object.keys(w)) if (!["type", "title", "span", "height", ...def.need, ...def.can].includes(k)) problems.push(`${at} (${w.type}): the field "${k}" is not known.`);
-    if (def.need.every((k) => w[k] != null)) widgets.push({ ...w, span: Math.min(12, Math.max(3, Number(w.span) || def.span)) });
-  });
+    for (const k of Object.keys(w)) if (!["type", "title", "span", "height", ...onMap ? ["color"] : [], ...def.need, ...def.can].includes(k)) problems.push(`${at} (${w.type}): the field "${k}" is not known.`);
+    if (def.need.every((k) => w[k] != null)) widgets2.push({ ...w, span: Math.min(12, Math.max(3, Number(w.span) || def.span)) });
+  };
+  const map = onMap ? readMap(raw, items, read, problems) : void 0;
+  if (map) widgets.push(...map.zones.flatMap((z) => z.parts));
+  else items.forEach((w, i) => read(w, `Widget ${i + 1}`, widgets));
   const colors = (Array.isArray(raw) ? {} : raw.colors) ?? {};
   for (const [k, v] of Object.entries(colors)) if (!COLORS.includes(v)) problems.push(`colors: "${v}" for "${k}" is not a color. Use one of: ${COLORS.join(", ")}.`);
   const tables = Array.isArray(raw) ? void 0 : raw.tables;
   if (tables !== void 0 && tables !== "hidden") problems.push('tables: the only value is "hidden".');
-  return { colors, ...tables === "hidden" ? { tables } : {}, widgets, problems };
+  return { colors, ...tables === "hidden" ? { tables } : {}, widgets, ...map ? { map } : {}, problems };
+}
+function readMap(raw, items, read, problems) {
+  const zones = [];
+  items.forEach((z, i) => {
+    const at = `Zone ${i + 1}`;
+    if (!z?.name) return void problems.push(`${at}: the field "name" is missing.`);
+    for (const k of Object.keys(z)) if (!["name", "title", "text", "color", "flow", "span", "parts"].includes(k)) problems.push(`${at} (${z.name}): the field "${k}" is not known.`);
+    if (!Array.isArray(z.parts)) return void problems.push(`${at} (${z.name}): the list "parts" is missing.`);
+    const parts = [];
+    z.parts.forEach((w, j) => read(w, `${at} (${z.name}), part ${j + 1}`, parts));
+    zones.push({ ...z, name: String(z.name), title: String(z.title ?? z.name), flow: z.flow === true, span: Number(z.span) || 12, parts });
+  });
+  const names = zones.map((z) => z.name), titles = zones.flatMap((z) => z.parts.map((p) => p.title));
+  const order = (key, other) => {
+    if (raw[key] === void 0) return other;
+    const l = list(raw[key]).map((r) => list(r).map(String));
+    for (const n of l.flat()) if (!names.includes(n)) problems.push(`${key}: there is no zone "${n}".`);
+    for (const n of names) if (!l.flat().includes(n)) problems.push(`${key}: the zone "${n}" is missing.`);
+    return l.map((r) => r.filter((n) => names.includes(n)));
+  };
+  const links = list(raw.links).filter((l) => {
+    const bad2 = [l?.from, l?.to].filter((n) => !names.includes(n) && !titles.includes(n));
+    for (const n of bad2) problems.push(`links: there is no zone and no part with the name "${n}".`);
+    return !bad2.length;
+  });
+  const rows = order("rows", names.map((n) => [n]));
+  return { zones, rows, columns: order("columns", [rows.flat()]), links };
 }
 
 // dev/check.ts

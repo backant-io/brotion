@@ -1,6 +1,6 @@
 ---
 name: dashboard
-description: Make or change a dashboard, overview page, area page, project page or project template on the board (Brotion). Use when the user wants an overview, a calendar, a chart, a kanban or timeline view, a cover with important papers, links to areas, a new project, or says that a page of the board looks bad.
+description: Make or change a dashboard, the map of the business, overview page, area page, project page or project template on the board (Brotion). Use when the user wants an overview, a calendar, a chart, a kanban or timeline view, a cover with important papers, links to areas, a new project, or says that a page of the board looks bad.
 ---
 
 # Dashboards
@@ -48,6 +48,36 @@ widgets:
 | recent | Pages that changed last | limit |
 | team | People and AI co-workers with their open tasks: `{name, text, color, symbol, tasks: Database, to}` | items* |
 | text | A short text with `**bold**` and lists | text*, color |
+| step | One step of the business: a sentence, the real number and the next goal, what we believe, the next task with its result, papers. The tables for `tasks` and `beliefs` have a column Step with the title of this part | title*, text, now, goal (`Database.Column`), unit, rate (`1 of 5`: how many come from the step before), tasks, beliefs, papers: `[{to, label}]`, color |
+| talks | Changes that Claude proposes after a recorded talk, with yes and no (`live/talks.mjs`) | from*, into*: the tables that a yes can change, limit |
+
+## The map
+
+`layout: map` draws the same parts on one surface without an end. People pull it, go nearer and farther, with a mouse, a touchpad or their fingers. Far away each part says its name and its number, near it is complete. Use it for the first page of a company: it shows how the business works, and each task stands at the step that it moves.
+
+```yaml
+# dashboard
+layout: map
+rows: [[Goal, Now, Talks], [How we earn], [Team, Papers]]      # the order on a wide screen
+columns: [[Goal, Now, Talks, Team, Papers], [How we earn]]     # on a phone: not more than 2 columns
+links: [{from: Team, to: Contact, text: look for contacts}]     # arrows between zones or parts, at most 5
+zones:
+  - {name: Goal, title: The company, text: One sentence, span: 6, parts: [...]}
+  - name: How we earn
+    text: The whole business in two sentences
+    flow: true            # the parts are steps in one line, with the money at the end
+    color: ops
+    parts:
+      - {type: step, title: Contact, now: Numbers / Weekly.Contacts, goal: Numbers / Goals.Contacts, tasks: Tasks, beliefs: Assumptions}
+      - {type: step, title: Order, rate: 1 of 5, now: Numbers / Weekly.Orders, goal: Numbers / Goals.Orders, tasks: Tasks, beliefs: Assumptions}
+```
+
+- `name` of a zone is short: it is the button at the foot. `span` of a zone is the width in the 12 columns before the parts go to a new line.
+- Put a zone under or above the step that it serves. Then the arrow is short.
+- "We are here" stands at the first step whose number is below its goal. You do not set it.
+- Not more than 8 steps and 8 zones. A list on the map has `limit: 3` to `5`.
+- A task belongs on the map only when you can say its **Result** in one short sentence and its **Step**. All other tasks have the status Later.
+- The table for beliefs has the columns Step, Number, State (Guess, Checked, Wrong) and Basis (where the number comes from). A belief is one sentence that a customer, a contract or a test can prove.
 
 ## A good page
 

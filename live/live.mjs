@@ -3,16 +3,14 @@
 // CONFIG (default ~/.config/brotion-live/config.json, see config.example.json) names the sites, repos and pages. It has no secrets:
 // the password of the board and the PostHog key come from the keychain of the Mac, or from BOARD_PASSWORD and POSTHOG_KEY.
 // GitHub uses the sign-in of the command gh.
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const secret = (name, service, account) => {
-  if (process.env[name]) return process.env[name];
-  try { return execFileSync('security', ['find-generic-password', '-s', service, '-a', account, '-w'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return ''; }
-};
+import { board, secret } from './board.mjs';
+
 const day = d => new Date(d).toISOString().slice(0, 10);
 
 /** One row for each open pull request, and one for each repo. */
@@ -68,21 +66,11 @@ async function posthog(conf, key) {
 
 async function main() {
   const c = JSON.parse(fs.readFileSync(process.argv[2] ?? path.join(os.homedir(), '.config/brotion-live/config.json'), 'utf8')), problems = [];
-  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
-  const { StdioClientTransport } = await import('@modelcontextprotocol/sdk/client/stdio.js');
-  const mcp = new Client({ name: 'live', version: '1' });
   const go = f => f.catch(e => { problems.push(String(e.message).slice(0, 300)); });
   const key = c.posthog && secret('POSTHOG_KEY', 'brotion-live', 'posthog');
   const [git, states, hog] = await Promise.all([go(github(c.github.org, c.github.repos)), Promise.all(c.sites.map(s => (s.planned ? 'Planned' : online(s.domain)))), key ? go(posthog(c.posthog, key)) : undefined]);
 
-  // Its own folder, that no other user of this computer can write: the program reads settings from its home
-  const home = path.join(os.homedir(), '.config/brotion-live/home');
-  fs.mkdirSync(home, { recursive: true, mode: 0o700 });
-  await mcp.connect(new StdioClientTransport({
-    command: process.execPath, args: [path.join(path.dirname(fileURLToPath(import.meta.url)), 'node_modules/affine-mcp-server/bin/affine-mcp')], stderr: 'ignore',
-    env: { PATH: '/usr/bin:/bin', HOME: home, MCP_TRANSPORT: 'stdio', AFFINE_ALLOWED_WORKSPACES: c.workspace, AFFINE_ALLOWED_TOOLS: 'upsert_database_rows,read_database_cells,delete_database_row', AFFINE_BASE_URL: c.server, AFFINE_EMAIL: c.email, AFFINE_PASSWORD: secret('BOARD_PASSWORD', c.keychain ?? 'brotion', c.email), AFFINE_LOGIN_AT_START: 'sync' },
-  }));
-  const call = async (name, args) => { const r = await mcp.callTool({ name, arguments: { workspaceId: c.workspace, ...args } }, undefined, { timeout: 60000 }), t = r.content?.[0]?.text ?? ''; if (r.isError) throw new Error(`${name}: ${t.slice(0, 300)}`); return r.structuredContent ?? JSON.parse(t); };
+  const { call, close } = await board(c, ['upsert_database_rows', 'read_database_cells', 'delete_database_row']);
   let changed = 0;
   /** The same rows again change nothing, so the history of the board stays small. */
   const put = async (db, keyColumn, rows, whole) => {
@@ -97,7 +85,7 @@ async function main() {
   await go(put(c.pages.sites, 'Address', c.sites.map((s, i) => ({ Title: s.domain, Address: s.domain, Business: s.business, State: states[i], ...(stat && !s.planned ? { ...stat.numbers[s.domain], 'Visitors now': hog.now[s.domain] ?? 0, 'Leads, 7 days': hog.leads[s.domain] ?? 0 } : {}) }))));
   if (stat) await go(put(c.pages.days, 'Title', stat.days.map(d => ({ Title: d.Title, Date: d.Date, ...Object.fromEntries((c.charts ?? names).map(n => [n, d[n] ?? 0])) }))));
   if (git) { await go(put(c.pages.repos, 'Title', git.list)); await go(put(c.pages.pulls, 'Key', git.pulls, true)); }
-  await mcp.close();
+  await close();
   console.log(new Date().toISOString(), `changed ${changed}, sites ${names.length}, errors ${states.filter(s => s === 'Error').length}, pull requests ${git?.pulls.length ?? '-'}, PostHog ${hog ? `${hog.rows.length} rows` : key ? 'failed' : 'no key'}`, problems.length ? `PROBLEMS: ${problems.join(' | ')}` : '');
   process.exitCode = problems.length ? 1 : 0;
 }

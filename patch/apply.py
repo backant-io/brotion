@@ -269,7 +269,7 @@ def dashboard():
     """Our own part: a code block with the first line "# dashboard" is drawn as a live page."""
     ext = 'packages/frontend/core/src/blocksuite/view-extensions/'
     (AF / ext / 'dashboard').mkdir(exist_ok=True)
-    for f in ('affine.tsx', 'dashboard.tsx', 'model.ts', 'page.ts', 'terminals.ts', 'symbols.tsx', 'home.tsx', 'style.css'):
+    for f in ('affine.tsx', 'dashboard.tsx', 'map.tsx', 'model.ts', 'page.ts', 'terminals.ts', 'symbols.tsx', 'home.tsx', 'style.css'):
         shutil.copyfile(ROOT / 'dashboard' / f, AF / ext / 'dashboard' / f)
     edit('packages/frontend/core/src/components/root-app-sidebar/index.tsx',
          ("import { WorkspaceNavigator } from '../workspace-selector';", "import { DevLink, HomeLink } from '../../blocksuite/view-extensions/dashboard/home';\nimport { WorkspaceNavigator } from '../workspace-selector';"),

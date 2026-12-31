@@ -12,7 +12,7 @@ Brotion is a variation of [AFFiNE](https://github.com/toeverything/AFFiNE) Commu
 | `patch/apply.py` | Puts the brand into an AFFiNE checkout |
 | `build.sh`, `mac-sign.sh` | Build the web files and the Mac app |
 | `devview` | Mac app: a window with all your terminals from the terminal app Rex, each in its own tile. They stay on your Mac |
-| `live` | Live numbers: a small job writes GitHub, the state of your websites and PostHog into databases of the board |
+| `live` | Live numbers: a small job writes GitHub, the state of your websites and PostHog into databases of the board. And from a recorded talk to proposals on the board |
 | `relay` | Access for AI co-workers: the command `board` without a password on their side |
 | `deploy` | Server setup with Docker, Cloudflare Tunnel and a backup each night |
 
@@ -33,6 +33,8 @@ widgets:
 People click, move and finish tasks on the page, and the changes go into the normal AFFiNE databases. Claude writes the same recipe and does not have to see the page. All parts and fields: [`plugins/brotion/skills/dashboard/SKILL.md`](plugins/brotion/skills/dashboard/SKILL.md). An AFFiNE without our patch shows the recipe as text.
 
 A code block with HTML and the first line `<!-- page -->` is a **designed page**: Claude writes simple HTML, and the page gets the fonts and colors of the brand, light and dark. It runs in a closed frame without a network, so it cannot read the board or the sign-in ([`dashboard/page.ts`](dashboard/page.ts)).
+
+**The map.** With `layout: map` the parts stand on one surface without an end: the steps of the business in one line with their numbers, what you believe at each step, the next task with its result, and the papers. Far away you see names and numbers, near you see the content. It works with a mouse, a touchpad and with fingers on a phone. Sample: [`dashboard/dev/recipes/map.yaml`](dashboard/dev/recipes/map.yaml).
 
 The page with the title "Home" opens first. `cd dashboard && npm install && npm run dev` shows the parts with sample data, without AFFiNE. `npm test` tests the logic.
 
@@ -71,6 +73,14 @@ The plugin starts [affine-mcp-server](https://github.com/DAWNCR0W/affine-mcp-ser
 ```bash
 security add-generic-password -U -s brotion-live -a posthog -w
 ```
+
+## From a talk to the board
+
+`live/talks.mjs` is for people who record their talks with [Shepetal](https://shepetal.app) on a Mac. After each talk Claude reads the text together with the plan (tasks, assumptions, decisions, dates, papers) and proposes at most eight changes. They stand on the map, each with the exact words from the talk, and one tap says yes or no.
+
+- The text of the talk goes to Claude with your own sign-in, and never to the board. Private talks and other projects are sorted out. When Claude is not sure, it asks on the board before it writes anything.
+- Claude has no tools in this job. Code checks each proposal: the quote is in the talk, the table, the row and the choice exist, the old text is in the paper one time.
+- Fill the part `talks` of the config. `node live/talks.mjs --look` shows what a run would write.
 
 ## Developer view
 

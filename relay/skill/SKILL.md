@@ -36,7 +36,7 @@ Your tasks have your first name in the column Owner. Look at them when you plan 
 1. `board find_blocks '{"docId": "PAGE_OF_TASKS", "flavour": "affine:database"}'` gives the id of the table. Find the page with `board search_docs '{"query": "Tasks"}'`.
 2. `board read_database_cells '{"docId": "...", "databaseBlockId": "...", "compact": true, "where": [{"column": "Owner", "op": "contains", "value": "YOUR FIRST NAME"}, {"column": "Status", "op": "ne", "value": "Done"}]}'`
 3. When you start: Status `In progress`. When you finish: Status `Done`, and in Note the date and the result in one sentence. Use `update_database_row`, and send only the cells that change.
-4. A new task: look first if it is there. Then `add_database_row` with Status, Due, Owner and Business. Give a task to another person only when your manager said it.
+4. A new task: look first if it is there. Then `add_database_row` with Status, Due, Owner, Business, Step (the step of the business that it moves) and Result (one short sentence: what is true after it). Without a result it is no task. Give a task to another person only when your manager said it.
 
 Your own plan stays in `emp`. The board has the tasks that the company must see.
 

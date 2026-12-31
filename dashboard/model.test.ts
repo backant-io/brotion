@@ -1,7 +1,7 @@
 // node --test dashboard/model.test.ts
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dayOf, dueText, entriesOf, eventDays, groupRows, matches, monthDays, moved, points, readRecipe, resized, sortRows, timeGroup, toValue, type Db } from './model.ts';
+import { dayOf, dueText, entriesOf, eventDays, fitCells, groupRows, matches, monthDays, moved, points, readRecipe, resized, sortRows, timeGroup, toValue, type Db } from './model.ts';
 
 const db: Db = { key: 'k', docId: 'd', name: 'Tasks', columns: [
   { id: '1', name: 'Status', type: 'select', options: [{ value: 'Ready' }, { value: 'Done' }] },
@@ -75,4 +75,20 @@ test('a part keeps the height of its content until someone makes it smaller', ()
 test('the choice for the raw tables stays, and a wrong value is named', () => {
   assert.equal(readRecipe('tables: hidden\nwidgets: [{type: recent}]').tables, 'hidden');
   assert.match(readRecipe('tables: none\nwidgets: [{type: recent}]').problems[0], /only value/);
+});
+
+test('a map: zones, their order on a wide screen and on a phone, and arrows; each mistake is a sentence', () => {
+  const zones = `[{name: Now, parts: [{type: view, from: Tasks}]}, {name: Earn, flow: true, parts: [{type: step, title: Contact}, {type: step, title: Order, rate: 1 of 5}]}]`;
+  const r = readRecipe(`layout: map\nrows: [[Now], [Earn]]\nlinks: [{from: Now, to: Order}]\nzones: ${zones}`);
+  assert.deepEqual(r.problems, []); assert.equal(r.widgets.length, 3);
+  assert.deepEqual(r.map!.columns, [['Now', 'Earn']]); assert.equal(r.map!.zones[1].flow, true); assert.equal(r.map!.zones[1].parts[1].span, 3);
+  const bad = readRecipe(`layout: map\nrows: [[Now, Nowhere]]\nlinks: [{from: Now, to: Moon}]\nzones: ${zones.replace('type: view', 'type: vew')}`);
+  assert.equal(bad.map!.zones.length, 2); assert.equal(bad.map!.links.length, 0);
+  for (const s of ['"vew" does not exist', 'no zone "Nowhere"', 'zone "Earn" is missing', 'with the name "Moon"']) assert.ok(bad.problems.some(p => p.includes(s)), s);
+});
+
+test('a proposal from a talk writes only words that the table knows', () => {
+  const db: Db = { key: 'a/b', docId: 'a', name: 'Tasks', rows: [], columns: [['Due', 'date'], ['Owner', 'multi-select', 'Ana', 'Ben'], ['Status', 'select', 'Ready'], ['Note', 'rich-text'], ['Hours', 'number']].map(([name, type, ...o]) => ({ id: name, name, type, options: o.map(value => ({ value })) })) };
+  assert.deepEqual(fitCells(db, { Title: ' Call ', Due: '2027-01-15', Owner: 'Ana', Status: 'Ready', Note: 5, Hours: '3' }), { Title: 'Call', Due: toValue('2027-01-15'), Owner: ['Ana'], Status: 'Ready', Note: '5', Hours: 3 });
+  assert.deepEqual(fitCells(db, { Title: 7, Due: 'soon', Owner: ['Eve'], Status: 'Boss', Hours: 'many', Salary: 1 }), { Owner: [] });
 });

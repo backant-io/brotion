@@ -1,0 +1,23 @@
+# dashboard
+layout: map
+rows: [[Now, Talks], [Earn], [Papers]]
+columns: [[Now, Talks, Papers], [Earn]]
+links: [{from: Talks, to: Now, text: your yes makes the tasks}, {from: Papers, to: Offer, text: the text of the offer}]
+zones:
+  - name: Now
+    text: Each task shows the result it gives
+    span: 11
+    parts:
+      - {type: view, title: What to do, from: Tasks, where: {Status: not Done}, group: none, people: all, limit: 4, span: 6}
+      - {type: calendar, from: [{db: Dates}, google], views: [agenda, month], limit: 3, span: 5}
+  - {name: Talks, title: From your talks, color: marketing, span: 5, parts: [{type: talks, title: What must change, from: From talks, into: [Tasks, Assumptions]}]}
+  - name: Earn
+    title: How we earn money
+    text: People see us, ask for an offer and order.
+    color: ops
+    flow: true
+    parts:
+      - {type: step, title: People see us, text: The site and the shop window, tasks: Tasks}
+      - {type: step, title: Offer, rate: 1 of 9, text: One page with a price, tasks: Tasks, beliefs: Assumptions, papers: [Plan]}
+      - {type: step, title: Order, rate: 1 of 5, text: The customer signs, now: Numbers / Weekly.Orders, goal: Numbers / Goals.Goal, unit: euro, tasks: Tasks, beliefs: Assumptions}
+  - {name: Papers, color: legal, span: 6, parts: [{type: papers, title: Read these first, span: 6, items: [{to: Plan, color: sales, text: What we do this year}, {to: Brand book, color: marketing}]}]}
